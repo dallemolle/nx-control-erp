@@ -44,7 +44,13 @@ export async function criarUsuarioEVincular(
         throw new Error("Nome e senha são obrigatórios para criar um novo usuário");
       }
       usuario = await tx.usuario.create({
-        data: { nome: dados.nome, email: dados.email, senhaHash: await hashSenha(dados.senha) },
+        // A senha inicial é conhecida por quem cadastrou: a pessoa define a dela no primeiro acesso.
+        data: {
+          nome: dados.nome,
+          email: dados.email,
+          senhaHash: await hashSenha(dados.senha),
+          trocarSenha: true,
+        },
       });
     }
 

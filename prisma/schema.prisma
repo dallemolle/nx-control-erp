@@ -181,6 +181,10 @@ model Usuario {
   email        String   @unique
   senhaHash    String
   ativo        Boolean  @default(true)
+  /// A pessoa precisa definir uma senha nova antes de usar o sistema (usuário novo ou senha redefinida).
+  trocarSenha     Boolean   @default(false)
+  /// Última troca ou redefinição; sessões emitidas antes disso deixam de valer.
+  senhaAlteradaEm DateTime?
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 

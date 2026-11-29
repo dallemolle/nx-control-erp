@@ -194,6 +194,35 @@ describe("usuario", () => {
     });
   });
 
+  describe("troca de senha no primeiro acesso", () => {
+    test("usuário novo nasce com troca obrigatória; vincular quem já existe não mexe nisso", async () => {
+      const sufixo = Math.random().toString(36).slice(2, 10);
+      const { usuario } = await criarUsuarioEVincular(sessaoAdministrador, {
+        nome: "Novo Com Troca",
+        email: `novo-troca-${sufixo}@teste.local`,
+        senha: "SenhaInicial1",
+        perfil: "CONSULTA",
+        concederAcessoFilialAtiva: false,
+        podeAlterarFilialAtiva: false,
+      });
+      usuariosCriadosIds.push(usuario.id);
+      expect(usuario.trocarSenha).toBe(true);
+
+      const existente = await prisma.usuario.create({
+        data: { nome: "Já Existe", email: `ja-existe-${sufixo}@teste.local`, senhaHash: "x" },
+      });
+      usuariosCriadosIds.push(existente.id);
+      await criarUsuarioEVincular(sessaoAdministrador, {
+        email: existente.email,
+        perfil: "CONSULTA",
+        concederAcessoFilialAtiva: false,
+        podeAlterarFilialAtiva: false,
+      });
+      const depois = await prisma.usuario.findUniqueOrThrow({ where: { id: existente.id } });
+      expect(depois.trocarSenha).toBe(false);
+    });
+  });
+
   describe("atualizarPerfilVinculo", () => {
     test("muda o perfil de outra pessoa", async () => {
       const email = `perfil-${Math.random().toString(36).slice(2, 10)}@teste.local`;
