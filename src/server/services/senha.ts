@@ -10,7 +10,8 @@ export const MSG_OUTRA_EMPRESA =
   "Este usuário também acessa empresas que você não administra. Ele mesmo deve trocar a senha em Minha conta.";
 
 /**
- * Quem redefine precisa administrar todas as empresas em que a pessoa entra. Sem isto, o Administrador de um
+ * Quem redefine precisa administrar todas as empresas com que a pessoa tem vínculo (inclusive vínculo ou empresa
+ * inativos). Sem isto, o Administrador de um
  * cliente vincularia o email de alguém de outro cliente (vincular não pede senha), redefiniria a senha e entraria
  * na outra empresa como essa pessoa. `null` = pode redefinir.
  */
@@ -24,7 +25,18 @@ export function motivoSemRedefinicao(p: {
   return p.empresasDaPessoa.every((id) => administradas.has(id)) ? null : MSG_OUTRA_EMPRESA;
 }
 
-/** Vínculos que dão acesso: ativos, em empresa ativa. */
+/**
+ * Todos os vínculos da pessoa, ativos ou não, em empresa ativa ou não. Contam para a regra acima porque reativar o
+ * vínculo ou a empresa devolveria o acesso a quem tomou a conta.
+ */
+async function todosOsVinculos(usuarioIds: readonly string[]) {
+  return prisma.usuarioEmpresa.findMany({
+    where: { usuarioId: { in: [...usuarioIds] } },
+    select: { usuarioId: true, empresaId: true, perfil: true },
+  });
+}
+
+/** Vínculos que dão acesso agora: ativos, em empresa ativa (administração e auditoria). */
 async function vinculosAtivos(usuarioIds: readonly string[]) {
   return prisma.usuarioEmpresa.findMany({
     where: { usuarioId: { in: [...usuarioIds] }, ativo: true, empresa: { ativo: true } },
@@ -37,9 +49,9 @@ export async function motivosParaNaoRedefinir(
   usuarioIds: readonly string[],
 ): Promise<Record<string, string | null>> {
   requirePermission(sessao.perfil, "usuario:gerenciar");
-  const vinculos = await vinculosAtivos([...usuarioIds, sessao.usuarioId]);
-  const empresasAdministradas = vinculos
-    .filter((v) => v.usuarioId === sessao.usuarioId && v.perfil === "ADMINISTRADOR")
+  const vinculos = await todosOsVinculos(usuarioIds);
+  const empresasAdministradas = (await vinculosAtivos([sessao.usuarioId]))
+    .filter((v) => v.perfil === "ADMINISTRADOR")
     .map((v) => v.empresaId);
   return Object.fromEntries(
     usuarioIds.map((id) => [

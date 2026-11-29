@@ -3,7 +3,7 @@ import { ALFABETO_SENHA_TEMPORARIA, gerarSenhaTemporaria } from "./senhaTemporar
 
 describe("gerarSenhaTemporaria", () => {
   test("o alfabeto não tem caracteres que se confundem", () => {
-    for (const ambiguo of ["0", "O", "o", "1", "l", "I"]) expect(ALFABETO_SENHA_TEMPORARIA).not.toContain(ambiguo);
+    for (const ambiguo of ["0", "O", "o", "1", "l", "I", "i"]) expect(ALFABETO_SENHA_TEMPORARIA).not.toContain(ambiguo);
   });
 
   test("12 caracteres do alfabeto, com maiúscula, minúscula e dígito", () => {

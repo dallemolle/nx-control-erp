@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { AuthError } from "next-auth";
 import { signIn } from "@/server/auth/config";
 import { requireUsuarioAutenticado } from "@/server/auth/sessao";
 import { trocarSenhaSchema } from "@/lib/schemas/usuario";
@@ -23,7 +24,15 @@ export async function trocarSenhaAction(_anterior: TrocarSenhaState, formData: F
   }
 
   // A troca derrubou todas as sessões, inclusive esta: um login novo emite o token de quem continua aqui.
-  await signIn("credentials", { email: resultado.email, senha: parsed.data.nova, redirect: false });
+  // A senha já foi trocada; se o login falhar, a pessoa entra de novo com a senha nova.
+  let loginFalhou = false;
+  try {
+    await signIn("credentials", { email: resultado.email, senha: parsed.data.nova, redirect: false });
+  } catch (erro) {
+    if (!(erro instanceof AuthError)) throw erro;
+    loginFalhou = true;
+  }
+  if (loginFalhou) redirect("/login");
 
   if (resultado.eraObrigatoria) {
     redirect("/selecionar-empresa");

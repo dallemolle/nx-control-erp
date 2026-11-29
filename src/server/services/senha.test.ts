@@ -39,6 +39,8 @@ describe("serviço de senha", () => {
   let emAeB: string;
   let emAeBInativo: string;
   let soB: string;
+  let emAeC: string;
+  let inativoEmA: string;
 
   async function novoUsuario(nome: string, vinculos: { empresaId: string; ativo?: boolean }[]) {
     const u = await prisma.usuario.create({
@@ -81,6 +83,13 @@ describe("serviço de senha", () => {
     emAeB = await novoUsuario("EmAeB", [{ empresaId: empresaA }, { empresaId: empresaB }]);
     emAeBInativo = await novoUsuario("EmAeBInativo", [{ empresaId: empresaA }, { empresaId: empresaB, ativo: false }]);
     soB = await novoUsuario("SoB", [{ empresaId: empresaB }]);
+
+    const empresaC = await prisma.empresa.create({
+      data: { razaoSocial: "Senha C Ltda", nomeFantasia: "Senha C", cnpjCpf: `${sufixo}/000C`, ativo: false },
+    });
+    empresasIds.push(empresaC.id);
+    emAeC = await novoUsuario("EmAeC", [{ empresaId: empresaA }, { empresaId: empresaC.id }]);
+    inativoEmA = await novoUsuario("InativoEmA", [{ empresaId: empresaA, ativo: false }]);
   });
 
   afterAll(async () => {
@@ -112,9 +121,24 @@ describe("serviço de senha", () => {
       expect(u.trocarSenha).toBe(false);
     });
 
-    test("vínculo inativo em outra empresa não impede", async () => {
-      const { senhaTemporaria } = await redefinirSenha(sessaoAdminA, emAeBInativo);
+    test("vínculo inativo em outra empresa também impede", async () => {
+      await expect(redefinirSenha(sessaoAdminA, emAeBInativo)).rejects.toThrow(MSG_OUTRA_EMPRESA);
+      const u = await prisma.usuario.findUniqueOrThrow({ where: { id: emAeBInativo } });
+      expect(await verificarSenha(SENHA_ANTIGA, u.senhaHash)).toBe(true);
+      expect(u.trocarSenha).toBe(false);
+    });
+
+    test("vínculo ativo em empresa inativa também impede", async () => {
+      await expect(redefinirSenha(sessaoAdminA, emAeC)).rejects.toThrow(MSG_OUTRA_EMPRESA);
+      const u = await prisma.usuario.findUniqueOrThrow({ where: { id: emAeC } });
+      expect(await verificarSenha(SENHA_ANTIGA, u.senhaHash)).toBe(true);
+    });
+
+    test("vínculo inativo na própria empresa, sem outras, pode redefinir e audita em A", async () => {
+      const { senhaTemporaria } = await redefinirSenha(sessaoAdminA, inativoEmA);
       expect(senhaTemporaria).toHaveLength(12);
+      const logs = await prisma.auditLog.findMany({ where: { entidadeId: inativoEmA, acao: "REDEFINIR_SENHA" } });
+      expect(logs.map((l) => l.empresaId)).toEqual([empresaA]);
     });
 
     test("grava a senha temporária, marca a troca e audita sem a senha", async () => {

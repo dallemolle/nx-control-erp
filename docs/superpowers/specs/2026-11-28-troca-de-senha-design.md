@@ -37,7 +37,7 @@ empresa A vincularia o email de alguém da empresa B, redefiniria a senha e
 entraria na B como essa pessoa.
 
 Regra: o Administrador só redefine a senha de quem tem **todos** os vínculos
-ativos (`UsuarioEmpresa.ativo` em empresa ativa) em empresas onde ele mesmo é
+(ativos ou não, em empresa ativa ou não) em empresas onde ele mesmo é
 Administrador com vínculo ativo. Se a pessoa também acessa uma empresa que
 ele não administra, a ação é recusada com a mensagem:
 
@@ -45,7 +45,9 @@ ele não administra, a ação é recusada com a mensagem:
 > trocar a senha em Minha conta.
 
 Não se redefine a própria senha por essa ação (para isso existe Minha
-conta). Os vínculos inativos não contam, porque não dão acesso.
+conta). Os vínculos inativos contam, porque reativar o
+vínculo ou a empresa devolveria o acesso a quem tomou a conta (decisão do
+usuário na revisão final).
 
 ### Senha temporária (decisão do usuário: "o sistema gera")
 

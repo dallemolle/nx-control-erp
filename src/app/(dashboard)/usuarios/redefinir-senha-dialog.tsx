@@ -45,8 +45,12 @@ export function RedefinirSenhaDialog({
 
   async function copiar() {
     if (!senha) return;
-    await navigator.clipboard.writeText(senha);
-    setCopiada(true);
+    try {
+      await navigator.clipboard.writeText(senha);
+      setCopiada(true);
+    } catch {
+      // Sem permissão para copiar: o campo seleciona o texto ao focar e a pessoa copia à mão.
+    }
   }
 
   return (
