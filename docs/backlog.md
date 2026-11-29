@@ -521,6 +521,11 @@ Mesma numeração das seções acima.
 
 ### 43. Não há troca nem redefinição de senha
 
+- **Feito (2026-11-28)** (spec e plano `2026-11-28-troca-de-senha*`): "Minha conta" troca a própria senha
+  pedindo a atual; Usuários tem "Redefinir senha" com senha temporária gerada e mostrada uma vez; usuário novo e
+  senha redefinida exigem troca no próximo login (`trocarSenha`); trocar ou redefinir derruba as outras sessões
+  (`senhaAlteradaEm` × `emitidoEm` do token). Só redefine quem administra todas as empresas ativas da pessoa.
+  Auditoria `TROCAR_SENHA`/`REDEFINIR_SENHA` sem a senha. "Esqueci minha senha" foi para o item 67. Histórico.
 - **Problema:** a senha é definida pelo Administrador ao cadastrar o usuário
   e nunca mais muda: a pessoa não troca a própria senha e o Administrador não
   consegue redefinir. Também não há "Esqueci minha senha" no login.
@@ -622,6 +627,16 @@ Mesma numeração das seções acima.
 - **Ao corrigir:** passos "Leia o valor anterior"/"Leia o valor novo" do
   roteiro `quem-alterou` e o passo "Escolha o formato" de `exportar`
   (`src/ajuda/auditoria/index.tsx`), e a seção 8.4 do manual.
+
+### 67. Não há "Esqueci minha senha"
+
+- **Problema:** quem esquece a senha depende do Administrador (item 43). Se o único Administrador esquecer a
+  dele, ou a pessoa acessar empresas de clientes diferentes (a redefinição é recusada), não há saída pela tela.
+- **Onde:** tela de login; o sistema não envia email hoje.
+- **Caminho:** escolher um provedor de email, token de uso único com validade curta (guardar só o hash),
+  tela de nova senha que reaproveita `trocarPropriaSenha` sem a senha atual, resposta igual para email existente
+  ou não, e limite de pedidos. Registrar na auditoria.
+- **Impacto:** operação (sem acesso até alguém mexer no banco) nos casos acima.
 
 ## Gestão — lacunas achadas ao escrever a ajuda contextual
 

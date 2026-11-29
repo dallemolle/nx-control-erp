@@ -1,6 +1,6 @@
 # Troca e redefinição de senha
 
-Data: 2026-11-28 · Status: aprovada para plano
+Data: 2026-11-28 · Status: implementada (2026-11-28)
 
 Item 43 do [backlog](../../backlog.md), seção Administração ("Não há troca nem
 redefinição de senha").
