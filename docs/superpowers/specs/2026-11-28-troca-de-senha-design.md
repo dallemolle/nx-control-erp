@@ -88,8 +88,11 @@ conta). Os vínculos inativos não contam, porque não dão acesso.
   senha" em `src/lib/auditoria/rotulos.ts`. O teste de rótulos já exige isso.
 - Uma linha para **cada empresa ativa** da pessoa (`empresaId` da empresa,
   `filialId` nulo), para que o Administrador de cada uma veja a mudança na
-  Auditoria. Se a pessoa não tiver vínculo ativo, grava uma linha com
-  `empresaId` nulo.
+  Auditoria. Na redefinição entra sempre também a empresa de quem redefine
+  (mesmo com o vínculo da pessoa inativo nela). Na troca da própria senha,
+  sem nenhum vínculo ativo, grava uma linha com `empresaId` nulo.
+- Na redefinição, a pessoa precisa ter vínculo (ativo ou não) com a empresa
+  de quem redefine; senão, "Usuário não encontrado".
 - `valorNovo` traz só `{ email, trocarSenha }`. **Nunca** a senha nem o hash.
 
 ## Desenho
@@ -103,13 +106,16 @@ Migration em `Usuario`:
 
 ### Sessão (`src/server/auth/config.ts`)
 
-- O callback `jwt` já grava `token.id`. O `iat` vem do Auth.js.
+- O callback `jwt` já grava `token.id` e passa a gravar `token.emitidoEm`
+  (segundos) **só no login**. O `iat` do Auth.js não serve: ele é renovado
+  sempre que o token é regravado, e uma sessão antiga ganharia um `iat` novo.
 - O callback `session` (que já relê o usuário a cada requisição) passa a:
   - invalidar a sessão (como faz com o usuário inativo) quando
     `senhaAlteradaEm` é posterior à emissão do token. A comparação fica numa
-    função pura `tokenAnteriorASenha(iatEmSegundos, senhaAlteradaEm)`, que
-    compara em segundos (`Math.floor(ms / 1000) > iat`) para o token emitido
-    no mesmo segundo da troca continuar valendo;
+    função pura `tokenAnteriorASenha(emitidoEm, senhaAlteradaEm)`, que
+    compara em segundos (`Math.floor(ms / 1000) > emitidoEm`) para o token
+    emitido no mesmo segundo da troca continuar valendo. Token sem
+    `emitidoEm` (de antes desta versão) cai só se a senha já mudou;
   - expor `session.user.trocarSenha` (tipo em `src/server/auth/types.d.ts`).
 
 ### Serviço (`src/server/services/senha.ts`, novo)
