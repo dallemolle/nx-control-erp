@@ -1,0 +1,32 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { signIn } from "@/server/auth/config";
+import { requireUsuarioAutenticado } from "@/server/auth/sessao";
+import { trocarSenhaSchema } from "@/lib/schemas/usuario";
+import { trocarPropriaSenha } from "@/server/services/senha";
+
+export type TrocarSenhaState = { erro?: string; sucesso?: boolean };
+
+export async function trocarSenhaAction(_anterior: TrocarSenhaState, formData: FormData): Promise<TrocarSenhaState> {
+  const usuario = await requireUsuarioAutenticado({ permitirTrocaPendente: true });
+  const parsed = trocarSenhaSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return { erro: parsed.error.issues[0]?.message ?? "Dados inválidos" };
+  }
+
+  let resultado: Awaited<ReturnType<typeof trocarPropriaSenha>>;
+  try {
+    resultado = await trocarPropriaSenha(usuario.id, { atual: parsed.data.atual, nova: parsed.data.nova });
+  } catch (erro) {
+    return { erro: erro instanceof Error ? erro.message : "Ocorreu um erro inesperado" };
+  }
+
+  // A troca derrubou todas as sessões, inclusive esta: um login novo emite o token de quem continua aqui.
+  await signIn("credentials", { email: resultado.email, senha: parsed.data.nova, redirect: false });
+
+  if (resultado.eraObrigatoria) {
+    redirect("/selecionar-empresa");
+  }
+  return { sucesso: true };
+}

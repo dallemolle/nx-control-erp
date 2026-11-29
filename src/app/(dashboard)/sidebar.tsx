@@ -159,6 +159,9 @@ function ConteudoMenu({
             <Link href="/selecionar-filial" className={CLASSE_LINK} onClick={aoNavegar}>
               Trocar filial
             </Link>
+            <Link href="/minha-conta" className={CLASSE_LINK} onClick={aoNavegar}>
+              Minha conta
+            </Link>
           </div>
         ) : null}
         <VersaoBadge versaoInfo={versaoInfo} />
