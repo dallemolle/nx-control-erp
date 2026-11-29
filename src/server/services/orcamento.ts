@@ -4,11 +4,13 @@ import { requirePermission, requireAlteracaoFilial } from "@/server/auth/permiss
 import { registrarAuditoria } from "@/server/audit/registrar";
 import type { SessaoAtiva } from "@/server/auth/sessao";
 import { saldoRemanescenteParcela } from "./fluxoDeCaixaProjetado";
+import { valorNoSentidoDaCategoria } from "@/lib/financeiro/sentidoDaCategoria";
 import {
   whereLancamentoPorClassificacao,
   whereTituloPorClassificacao,
   type FiltroClassificacao,
 } from "./classificacaoFiscal";
+import { montarArvore } from "@/lib/arvoreDeLinhas";
 import type { TipoCategoriaFinanceira } from "@prisma/client";
 
 export type LinhaComparativoOrcamento = {
@@ -20,17 +22,24 @@ export type LinhaComparativoOrcamento = {
   orcado: number;
   realizado: number;
   projetado: number;
-  variacaoAbsolutaRealizado: number;
-  variacaoPercentualRealizado: number | null;
+  /** Realizado + projetado: como o mês vai fechar. */
+  previsto: number;
+  /** Previsto − orçado. */
+  variacaoAbsoluta: number;
+  variacaoPercentual: number | null;
   alerta: boolean;
+  /** Categoria pai no cadastro (a árvore decide se vale: mesmo tipo e presente). */
+  parentId: string | null;
 };
 
 /**
  * Monta uma linha do comparativo orçado x realizado x projetado — ver
- * "Comparativos" na spec. Variação percentual é null quando o orçado é
- * zero (divisão por zero não faz sentido de negócio). Alerta só existe
- * pra categorias DESPESA: ultrapassar o orçado de uma categoria RECEITA
- * é notícia boa, não estouro.
+ * "Comparativos" na spec. A variação é sobre o previsto (realizado +
+ * projetado), a mesma base do alerta de Estouro: o número e o selo não se
+ * contradizem (item 16 do backlog). Variação percentual é null quando o
+ * orçado é zero (divisão por zero não faz sentido de negócio). Alerta só
+ * existe pra categorias DESPESA: ultrapassar o orçado de uma categoria
+ * RECEITA é notícia boa, não estouro.
  */
 export function montarLinhaComparativo(
   categoriaFinanceiraId: string,
@@ -41,10 +50,11 @@ export function montarLinhaComparativo(
   orcado: number,
   realizado: number,
   projetado: number,
-): LinhaComparativoOrcamento {
-  const variacaoAbsolutaRealizado = realizado - orcado;
-  const variacaoPercentualRealizado = orcado === 0 ? null : variacaoAbsolutaRealizado / orcado;
-  const alerta = tipoCategoria === "DESPESA" && realizado + projetado > orcado;
+): Omit<LinhaComparativoOrcamento, "parentId"> {
+  const previsto = (Math.round(realizado * 100) + Math.round(projetado * 100)) / 100;
+  const variacaoAbsoluta = (Math.round(previsto * 100) - Math.round(orcado * 100)) / 100;
+  const variacaoPercentual = orcado === 0 ? null : variacaoAbsoluta / orcado;
+  const alerta = tipoCategoria === "DESPESA" && variacaoAbsoluta > 0;
 
   return {
     categoriaFinanceiraId,
@@ -55,8 +65,9 @@ export function montarLinhaComparativo(
     orcado,
     realizado,
     projetado,
-    variacaoAbsolutaRealizado,
-    variacaoPercentualRealizado,
+    previsto,
+    variacaoAbsoluta,
+    variacaoPercentual,
     alerta,
   };
 }
@@ -171,22 +182,31 @@ export async function buscarRealizadoPorCategoria(
     where: {
       filialId,
       conciliado: true,
-      contaBancaria: { ativo: true },
       data: { gte: inicioDoMes(ano, mes), lte: fimDoMes(ano, mes) },
       ...whereLancamentoPorClassificacao(classificacao),
     },
     include: {
-      baixa: { include: { parcela: { include: { titulo: { select: { categoriaFinanceiraId: true } } } } } },
+      categoriaFinanceira: { select: CATEGORIA_COM_TIPO },
+      baixa: { select: { parcela: { select: { titulo: { select: { categoriaFinanceira: { select: CATEGORIA_COM_TIPO } } } } } } },
     },
   });
 
+  // Com sinal conforme o tipo da categoria: a devolução de uma compra abate a despesa em vez de somar.
   const totais = new Map<string, number>();
   for (const lancamento of lancamentos) {
-    const categoriaId = lancamento.categoriaFinanceiraId ?? lancamento.baixa?.parcela.titulo.categoriaFinanceiraId ?? null;
-    if (!categoriaId) continue;
-    totais.set(categoriaId, (totais.get(categoriaId) ?? 0) + Number(lancamento.valor));
+    const categoria = lancamento.categoriaFinanceira ?? lancamento.baixa?.parcela.titulo.categoriaFinanceira ?? null;
+    if (!categoria) continue;
+    const valor = valorNoSentidoDaCategoria(categoria.tipo, lancamento.tipo, Number(lancamento.valor));
+    totais.set(categoria.id, somarEmCentavos(totais.get(categoria.id) ?? 0, valor));
   }
   return totais;
+}
+
+const CATEGORIA_COM_TIPO = { id: true, tipo: true } as const;
+
+/** Soma em centavos: com valores que abatem, somar em ponto flutuante deixaria resíduos como 799,9999. */
+function somarEmCentavos(a: number, b: number): number {
+  return (Math.round(a * 100) + Math.round(b * 100)) / 100;
 }
 
 export async function buscarProjetadoPorCategoria(
@@ -202,19 +222,22 @@ export async function buscarProjetadoPorCategoria(
       dataVencimento: { gte: inicioDoMes(ano, mes), lte: fimDoMes(ano, mes) },
     },
     include: {
-      titulo: { select: { categoriaFinanceiraId: true } },
+      titulo: { select: { tipo: true, categoriaFinanceira: { select: CATEGORIA_COM_TIPO } } },
       baixas: { where: { statusAprovacao: "APROVADO" } },
     },
   });
 
+  // Mesma regra do realizado: título a receber conta como entrada, a pagar como saída.
   const totais = new Map<string, number>();
   for (const parcela of parcelas) {
     const saldo = saldoRemanescenteParcela(
       Number(parcela.valorAtualizado),
       parcela.baixas.map(valoresDaBaixa),
     );
-    const categoriaId = parcela.titulo.categoriaFinanceiraId;
-    totais.set(categoriaId, (totais.get(categoriaId) ?? 0) + saldo);
+    const categoria = parcela.titulo.categoriaFinanceira;
+    const sentido = parcela.titulo.tipo === "RECEBER" ? "ENTRADA" : "SAIDA";
+    const valor = valorNoSentidoDaCategoria(categoria.tipo, sentido, saldo);
+    totais.set(categoria.id, somarEmCentavos(totais.get(categoria.id) ?? 0, valor));
   }
   return totais;
 }
@@ -241,8 +264,8 @@ export async function listarComparativoOrcamento(
 
     for (const categoria of categorias) {
       const orcamento = orcamentos.find((o) => o.categoriaFinanceiraId === categoria.id && o.mes === mes);
-      linhas.push(
-        montarLinhaComparativo(
+      linhas.push({
+        ...montarLinhaComparativo(
           categoria.id,
           categoria.nome,
           categoria.tipo,
@@ -252,8 +275,55 @@ export async function listarComparativoOrcamento(
           realizadoPorCategoria.get(categoria.id) ?? 0,
           projetadoPorCategoria.get(categoria.id) ?? 0,
         ),
-      );
+        parentId: categoria.parentId,
+      });
     }
   }
   return linhas;
+}
+
+export type ItemComparativo = LinhaComparativoOrcamento & {
+  chave: string;
+  nivel: number;
+  paiChave: string | null;
+  temFilhos: boolean;
+  direto: boolean;
+};
+
+/**
+ * O comparativo de um mês em árvore de categorias: o pai traz o orçado, o realizado e o projetado dele mais os
+ * das filhas, e Previsto, Variação e Estouro são recalculados sobre esses totais (item 36 do backlog).
+ */
+export function comparativoEmArvore(linhasDoMes: readonly LinhaComparativoOrcamento[]): ItemComparativo[] {
+  const itens = montarArvore(
+    linhasDoMes.map((linha) => ({
+      id: linha.categoriaFinanceiraId,
+      parentId: linha.parentId,
+      grupo: linha.tipoCategoria,
+      nome: linha.categoriaNome,
+      linha,
+    })),
+    ({ linha }) => ({ orcado: linha.orcado, realizado: linha.realizado, projetado: linha.projetado }),
+  );
+  return itens.map((item) => {
+    const { linha } = item.origem;
+    return {
+      ...montarLinhaComparativo(
+        linha.categoriaFinanceiraId,
+        item.nome,
+        linha.tipoCategoria,
+        linha.ano,
+        linha.mes,
+        item.valores.orcado,
+        item.valores.realizado,
+        item.valores.projetado,
+      ),
+      parentId: item.direto ? linha.categoriaFinanceiraId : linha.parentId,
+      chave: item.chave,
+      nivel: item.nivel,
+      paiChave: item.paiChave,
+      temFilhos: item.temFilhos,
+      direto: item.direto,
+    };
+  });
 }

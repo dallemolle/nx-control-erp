@@ -1,7 +1,8 @@
 "use client";
 // Espelhado na ajuda (src/ajuda/_titulos/cenas.tsx): mudou rótulo, campo ou botão? Ajuste a ajuda junto.
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useFormularioDaAcao } from "@/components/use-formulario-da-acao";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,9 @@ import { previaDaBaixa } from "@/lib/financeiro/previaDaBaixa";
 import { registrarBaixaAction, type FormState } from "./actions";
 
 const ESTADO_INICIAL: FormState = {};
+
+/** Parcela aberta para baixa, com para quem se paga (ou de quem se recebe) e os dados bancários do cadastro. */
+export type ParcelaParaBaixa = { id: string; saldoEmAberto: number; contraparte: string; dadosBancarios: string | null };
 const CAMPOS_INICIAIS = { valorPago: "", valorJuros: "0", valorMulta: "0", valorDesconto: "0" };
 
 export function BaixaDialog({
@@ -22,13 +26,13 @@ export function BaixaDialog({
   onOpenChange,
 }: {
   tipo: TipoTitulo;
-  parcela: { id: string; saldoEmAberto: number } | null;
-  contasBancarias: { id: string; nome: string }[];
+  parcela: ParcelaParaBaixa | null;
+  contasBancarias: { id: string; nome: string; ativo?: boolean }[];
   aberto: boolean;
   onOpenChange: (aberto: boolean) => void;
 }) {
   const action = registrarBaixaAction.bind(null, tipo, parcela?.id ?? "");
-  const [state, formAction, pendente] = useActionState(action, ESTADO_INICIAL);
+  const [state, formAction, pendente] = useFormularioDaAcao(action, ESTADO_INICIAL);
   const [campos, setCampos] = useState(CAMPOS_INICIAIS);
   const [parcelaDosCampos, setParcelaDosCampos] = useState(parcela?.id);
   if (parcelaDosCampos !== parcela?.id) {
@@ -52,7 +56,16 @@ export function BaixaDialog({
         <DialogHeader>
           <DialogTitle>Registrar baixa</DialogTitle>
         </DialogHeader>
-        <form action={formAction} className="space-y-4">
+        <form onSubmit={formAction} className="space-y-4">
+          {parcela ? (
+            <p className="text-sm">
+              <span className="text-muted-foreground">{tipo === "PAGAR" ? "Pagar a" : "Receber de"}:</span>{" "}
+              {parcela.contraparte}
+              <span className="block break-all text-muted-foreground">
+                {parcela.dadosBancarios ?? "Sem dados bancários no cadastro."}
+              </span>
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="data">Data</Label>
@@ -89,11 +102,13 @@ export function BaixaDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {contasBancarias.map((opcao) => (
-                  <SelectItem key={opcao.id} value={opcao.id}>
-                    {opcao.nome}
-                  </SelectItem>
-                ))}
+                {contasBancarias
+                  .filter((opcao) => opcao.ativo !== false)
+                  .map((opcao) => (
+                    <SelectItem key={opcao.id} value={opcao.id}>
+                      {opcao.nome}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>

@@ -16,6 +16,7 @@ import { AnexosPanel } from "./anexos-panel";
 import { BaixasDaParcela } from "./baixas-da-parcela";
 import type { BaixaDaParcela } from "./titulos-para-cliente";
 import { TituloDialogForm, paraInputDate, type TituloEditavel } from "./titulo-dialog-form";
+import type { ParcelaParaBaixa } from "./baixa-dialog";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 
@@ -37,6 +38,8 @@ type TituloLinha = {
   clienteId: string | null;
   fornecedor: { nome: string } | null;
   cliente: { nome: string } | null;
+  /** Pix ou depósito do cadastro da contraparte, já formatado; null se não houver. */
+  dadosBancarios: string | null;
   dataEmissao: Date;
   dataCompetencia: Date;
   categoriaFinanceiraId: string;
@@ -64,13 +67,13 @@ type TituloLinha = {
 };
 
 export type OpcoesTitulo = {
-  contrapartes: { id: string; nome: string; classificacaoFiscalPadrao?: ClassificacaoFiscal | null }[];
-  categorias: { id: string; nome: string }[];
-  centrosCusto: { id: string; nome: string }[];
-  centrosLucro: { id: string; nome: string }[];
-  safras: { id: string; nome: string }[];
-  projetos: { id: string; nome: string }[];
-  contasBancarias: { id: string; nome: string }[];
+  contrapartes: { id: string; nome: string; classificacaoFiscalPadrao?: ClassificacaoFiscal | null; ativo?: boolean }[];
+  categorias: { id: string; nome: string; ativo?: boolean }[];
+  centrosCusto: { id: string; nome: string; ativo?: boolean }[];
+  centrosLucro: { id: string; nome: string; ativo?: boolean }[];
+  safras: { id: string; nome: string; ativo?: boolean }[];
+  projetos: { id: string; nome: string; ativo?: boolean }[];
+  contasBancarias: { id: string; nome: string; ativo?: boolean }[];
 };
 
 const VARIANTE_STATUS: Record<string, "default" | "secondary" | "destructive"> = {
@@ -119,6 +122,7 @@ export function TituloTable({
   onAbrirRenegociacao,
   onAbrirEstorno,
   onAbrirDispensa,
+  tituloEmFocoId,
 }: {
   tipo: TipoTitulo;
   titulos: TituloLinha[];
@@ -127,12 +131,14 @@ export function TituloTable({
   podeBaixar: boolean;
   podeAprovar: boolean;
   filtroAtivo: boolean;
-  onAbrirBaixa: (parcela: { id: string; saldoEmAberto: number }) => void;
+  onAbrirBaixa: (parcela: ParcelaParaBaixa) => void;
   onAbrirRenegociacao: (parcelaId: string) => void;
   onAbrirEstorno: (baixa: BaixaDaParcela) => void;
   onAbrirDispensa: (baixa: BaixaDaParcela) => void;
+  /** Título aberto pelo link das Pendências fiscais: a linha já vem expandida, com parcelas e Anexos. */
+  tituloEmFocoId?: string;
 }) {
-  const [expandidoId, setExpandidoId] = useState<string | null>(null);
+  const [expandidoId, setExpandidoId] = useState<string | null>(tituloEmFocoId ?? null);
 
   return (
     <Table>
@@ -242,6 +248,12 @@ export function TituloTable({
                         <dt className="text-muted-foreground">Comprovante:</dt>
                         <dd>{titulo.tipoComprovante ? ROTULOS_TIPO_COMPROVANTE[titulo.tipoComprovante] : "—"}</dd>
                       </div>
+                      <div className="flex gap-1 sm:col-span-3">
+                        <dt className="text-muted-foreground">
+                          Dados bancários do {tipo === "PAGAR" ? "fornecedor" : "cliente"}:
+                        </dt>
+                        <dd className="break-all">{titulo.dadosBancarios ?? "não cadastrados"}</dd>
+                      </div>
                       {titulo.chaveAcesso && (
                         <div className="flex gap-1 sm:col-span-3">
                           <dt className="text-muted-foreground">Chave de acesso:</dt>
@@ -298,7 +310,14 @@ export function TituloTable({
                           (parcela.temBaixaPendente ? (
                             <span className="text-xs text-muted-foreground">Baixa aguardando aprovação</span>
                           ) : (
-                            <Button type="button" size="sm" onClick={() => onAbrirBaixa({ id: parcela.id, saldoEmAberto: parcela.saldoEmAberto })}>
+                            <Button type="button" size="sm" onClick={() =>
+                              onAbrirBaixa({
+                                id: parcela.id,
+                                saldoEmAberto: parcela.saldoEmAberto,
+                                contraparte: (titulo.fornecedor ?? titulo.cliente)?.nome ?? "",
+                                dadosBancarios: titulo.dadosBancarios,
+                              })
+                            }>
                               Baixar
                             </Button>
                           ))}

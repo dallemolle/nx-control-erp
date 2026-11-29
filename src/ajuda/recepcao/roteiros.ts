@@ -249,9 +249,9 @@ export const ROTEIROS: readonly Roteiro[] = [
         alvo: "editar.campos",
         instrucao: "Corrija e salve",
         explicacao:
-          "Só estes três campos mudam aqui. Eles não alteram o estoque nem o valor. O romaneio corrigido fica só na " +
-          "recepção: o documento da conta a pagar continua o de antes (se precisar, edite o título em Contas a " +
-          "pagar).",
+          "Só estes três campos mudam aqui. Eles não alteram o estoque nem o valor. O romaneio corrigido vai também " +
+          "para o documento da conta a pagar, enquanto ela não tiver pagamento registrado e o documento dela não " +
+          "tiver sido mudado em Contas a pagar; o aviso abaixo do campo diz o que vai acontecer.",
         preenche: { "editar.qualidade": "B" },
       },
       {
@@ -291,7 +291,7 @@ export const ROTEIROS: readonly Roteiro[] = [
         instrucao: "Quando o “Excluir” fica desabilitado",
         explicacao:
           "Quando o lote já teve movimento (processamento, venda, ajuste ou transferência de parte dele) ou a conta " +
-          "a pagar já tem pagamento registrado. Mudar o lote inteiro de local não conta. Pare o mouse sobre o botão para ver o motivo. No exemplo, o lote FA-261118-01 já " +
+          "a pagar já tem pagamento registrado. Mudar o lote inteiro de local e ajuste estornado não contam. Pare o mouse sobre o botão para ver o motivo. No exemplo, o lote FA-261118-01 já " +
           "foi para o processamento.",
         dica:
           "Nesses casos, o erro se corrige no que veio depois: um ajuste de estoque para o peso, ou o título em " +

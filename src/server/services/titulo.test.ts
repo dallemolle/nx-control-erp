@@ -203,6 +203,14 @@ describe("titulo (filial-scoped)", () => {
     expect(titulos.every((titulo) => titulo.tipo === "PAGAR")).toBe(true);
   });
 
+  test("listarTitulos com tituloId traz só aquele título (link das Pendências fiscais)", async () => {
+    const todos = await listarTitulos(fixture.filialId, "PAGAR");
+    expect(todos.length).toBeGreaterThan(1);
+    const alvo = todos[1];
+    const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { tituloId: alvo.id });
+    expect(filtrados.map((titulo) => titulo.id)).toEqual([alvo.id]);
+  });
+
   test("listarTitulos isola por filial — título de uma filial irmã não aparece", async () => {
     const filialIrma = await prisma.filial.create({
       data: { empresaId: fixture.empresaId, nome: "Filial Irma TIT", cnpjCpf: "11.111.TIT/0001-99" },
@@ -230,6 +238,8 @@ describe("titulo (filial-scoped)", () => {
 
     const titulosDaFixture = await listarTitulos(fixture.filialId, "PAGAR");
     expect(titulosDaFixture.find((titulo) => titulo.id === tituloNaIrma.id)).toBeUndefined();
+    // O link das Pendências fiscais com o id de um título de outra filial não mostra nada.
+    expect(await listarTitulos(fixture.filialId, "PAGAR", { tituloId: tituloNaIrma.id })).toEqual([]);
 
     await prisma.parcela.deleteMany({ where: { tituloId: tituloNaIrma.id } });
     await prisma.titulo.delete({ where: { id: tituloNaIrma.id } });
@@ -802,5 +812,124 @@ describe("criarTituloInterno (núcleo usado por outros módulos)", () => {
         parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 1 }],
       }),
     ).rejects.toThrow(PermissionError);
+  });
+});
+
+describe("título e contraparte inativa", () => {
+  let fixture: FixtureFinanceiro;
+  beforeAll(async () => {
+    fixture = await criarFixtureFinanceiro("TITINATIVA");
+  });
+  afterAll(async () => {
+    await limparFixtureFinanceiro(fixture);
+  });
+
+  const dados = (contraparteId: string) => ({
+    contraparteId,
+    documento: "NF-INATIVA",
+    dataEmissao: new Date("2026-11-20"),
+    dataCompetencia: new Date("2026-11-20"),
+    categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+    centroCustoId: "",
+    centroLucroId: "",
+    safraId: "",
+    projetoId: "",
+    contaBancariaId: "",
+    formaPagamento: "",
+    parcelas: [{ numero: 1, dataVencimento: new Date("2026-12-20"), valorOriginal: 100 }],
+  });
+  let seq = 0;
+  const doc = () => `INATIVA-${Date.now()}-${seq++}`;
+  const inativar = (id: string, tipo: "PAGAR" | "RECEBER") =>
+    tipo === "PAGAR"
+      ? prisma.fornecedor.update({ where: { id }, data: { ativo: false } })
+      : prisma.cliente.update({ where: { id }, data: { ativo: false } });
+
+  test("título novo recusa fornecedor e cliente inativos", async () => {
+    const fornecedor = await prisma.fornecedor.create({
+      data: { empresaId: fixture.sessao.empresaId, nome: "Fornecedor fechado", cnpjCpf: doc(), ativo: false },
+    });
+    const cliente = await prisma.cliente.create({
+      data: { empresaId: fixture.sessao.empresaId, nome: "Lanchonete Tucumã", cnpjCpf: doc(), ativo: false },
+    });
+    await expect(criarTitulo(fixture.sessao, "PAGAR", dados(fornecedor.id))).rejects.toThrow(
+      "Fornecedor inativo: reative o cadastro para lançar título para ele",
+    );
+    await expect(criarTitulo(fixture.sessao, "RECEBER", dados(cliente.id))).rejects.toThrow("Cliente inativo");
+  });
+
+  test("na edição, mantém a contraparte já escolhida mesmo inativa, mas não troca para outra inativa", async () => {
+    const fornecedor = await prisma.fornecedor.create({
+      data: { empresaId: fixture.sessao.empresaId, nome: "Fornecedor que vai fechar", cnpjCpf: doc() },
+    });
+    const titulo = await criarTitulo(fixture.sessao, "PAGAR", dados(fornecedor.id));
+    await inativar(fornecedor.id, "PAGAR");
+
+    const editado = await atualizarTitulo(fixture.sessao, titulo.id, { ...dados(fornecedor.id), documento: "NF-NOVA" });
+    expect(editado.documento).toBe("NF-NOVA");
+
+    const outro = await prisma.fornecedor.create({
+      data: { empresaId: fixture.sessao.empresaId, nome: "Outro fechado", cnpjCpf: doc(), ativo: false },
+    });
+    await expect(atualizarTitulo(fixture.sessao, titulo.id, dados(outro.id))).rejects.toThrow("Fornecedor inativo");
+  });
+});
+
+describe("título com categoria e dimensões inativas", () => {
+  let fixture: FixtureFinanceiro;
+  beforeAll(async () => {
+    fixture = await criarFixtureFinanceiro("TITDIMINATIVA");
+  });
+  afterAll(async () => {
+    await limparFixtureFinanceiro(fixture);
+  });
+
+  const dados = (categoriaFinanceiraId: string, centroCustoId = "") => ({
+    contraparteId: fixture.fornecedorId,
+    documento: "NF-DIM",
+    dataEmissao: new Date("2026-11-20"),
+    dataCompetencia: new Date("2026-11-20"),
+    categoriaFinanceiraId,
+    centroCustoId,
+    centroLucroId: "",
+    safraId: "",
+    projetoId: "",
+    contaBancariaId: "",
+    formaPagamento: "",
+    parcelas: [{ numero: 1, dataVencimento: new Date("2026-12-20"), valorOriginal: 100 }],
+  });
+  const novaCategoria = (nome: string, ativo = true) =>
+    prisma.categoriaFinanceira.create({ data: { filialId: fixture.filialId, nome, tipo: "DESPESA", ativo } });
+  let seq = 0;
+  const novoCentro = (ativo = true) =>
+    prisma.centroCusto.create({
+      data: { filialId: fixture.filialId, nome: "Centro", codigo: `CC-${Date.now()}-${seq++}`, ativo },
+    });
+
+  test("título novo recusa categoria e centro de custo inativos", async () => {
+    const categoria = await novaCategoria("Venda de bens usados", false);
+    await expect(criarTitulo(fixture.sessao, "PAGAR", dados(categoria.id))).rejects.toThrow(
+      "Categoria financeira inativa: escolha outra ou reative o cadastro",
+    );
+    const centro = await novoCentro(false);
+    await expect(criarTitulo(fixture.sessao, "PAGAR", dados(fixture.categoriaFinanceiraId, centro.id))).rejects.toThrow(
+      "Centro de custo inativo",
+    );
+  });
+
+  test("na edição, mantém a categoria e o centro já escolhidos mesmo inativos, mas não troca para outro inativo", async () => {
+    const categoria = await novaCategoria("Manutenção do trator");
+    const centro = await novoCentro();
+    const titulo = await criarTitulo(fixture.sessao, "PAGAR", dados(categoria.id, centro.id));
+    await prisma.categoriaFinanceira.update({ where: { id: categoria.id }, data: { ativo: false } });
+    await prisma.centroCusto.update({ where: { id: centro.id }, data: { ativo: false } });
+
+    const editado = await atualizarTitulo(fixture.sessao, titulo.id, { ...dados(categoria.id, centro.id), documento: "NF-DIM-2" });
+    expect(editado.documento).toBe("NF-DIM-2");
+
+    const outroCentro = await novoCentro(false);
+    await expect(
+      atualizarTitulo(fixture.sessao, titulo.id, dados(categoria.id, outroCentro.id)),
+    ).rejects.toThrow("Centro de custo inativo");
   });
 });

@@ -73,7 +73,16 @@ export default async function DashboardLayout({ children }: { children: ReactNod
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <ThemeToggle modo={modoAparencia} />
-              {/* No celular estes dois vão para o rodapé do menu lateral. */}
+              {/* No celular estes três vão para o rodapé do menu lateral. */}
+              <Button
+                render={<Link href="/minha-conta" />}
+                nativeButton={false}
+                variant="ghost"
+                size="sm"
+                className="hidden text-app-header-foreground hover:bg-app-header-foreground/10 hover:text-app-header-foreground sm:inline-flex"
+              >
+                Minha conta
+              </Button>
               <Button
                 render={<Link href="/selecionar-empresa" />}
                 nativeButton={false}

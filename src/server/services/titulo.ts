@@ -11,6 +11,7 @@ import {
 } from "@/server/services/classificacaoFiscal";
 import type { SessaoAtiva } from "@/server/auth/sessao";
 import { garantirSemBaixaPendente } from "./baixa";
+import { validarReferenciasDoLancamento, type ReferenciasDoLancamento } from "./referenciasDoLancamento";
 import {
   argumentosDeCursor,
   CursorInvalidoError,
@@ -34,6 +35,8 @@ export type FiltroTitulos = {
   classificacao?: ClassificacaoFiscal;
   /** Só títulos com alguma parcela com baixa rejeitada em aberto (aviso de Contas a pagar/receber). */
   rejeitadas?: true;
+  /** Um título só: o link das Pendências fiscais abre a lista nele (sempre dentro da filial). */
+  tituloId?: string;
 };
 
 export function parcelaBateFiltroDeParcela(
@@ -152,31 +155,39 @@ export async function validarReferenciasDoTitulo(
   tipo: TipoTitulo,
   dados: TituloHeaderFormValues,
   db: ClientePrisma = prisma,
+  /** Na edição: a contraparte, a conta, a categoria e as dimensões que o título já tem (podem continuar mesmo inativas). */
+  atual: { contraparteId: string | null; contaBancariaId: string | null } & Partial<ReferenciasDoLancamento> = {
+    contraparteId: null,
+    contaBancariaId: null,
+  },
 ): Promise<{ classificacaoFiscalPadrao: ClassificacaoFiscal | null }> {
   const campos = camposNormalizados(tipo, dados);
   const filialId = sessao.filialId;
 
-  const referenciasDaFilial: [string, string | null, () => Promise<unknown>][] = [
-    ["Categoria financeira", campos.categoriaFinanceiraId, () =>
-      db.categoriaFinanceira.findFirst({ where: { id: campos.categoriaFinanceiraId, filialId } }),
-    ],
-    ["Centro de custo", campos.centroCustoId, () =>
-      db.centroCusto.findFirst({ where: { id: campos.centroCustoId ?? "", filialId } }),
-    ],
-    ["Centro de lucro", campos.centroLucroId, () =>
-      db.centroLucro.findFirst({ where: { id: campos.centroLucroId ?? "", filialId } }),
-    ],
-    ["Safra", campos.safraId, () => db.safra.findFirst({ where: { id: campos.safraId ?? "", filialId } })],
-    ["Projeto", campos.projetoId, () => db.projeto.findFirst({ where: { id: campos.projetoId ?? "", filialId } })],
-    ["Conta bancária", campos.contaBancariaId, () =>
-      db.contaBancaria.findFirst({ where: { id: campos.contaBancariaId ?? "", filialId } }),
-    ],
-  ];
-
-  for (const [rotulo, valor, buscar] of referenciasDaFilial) {
-    if (valor === null) continue;
-    if (!(await buscar())) {
-      throw new Error(`${rotulo} não pertence à filial ativa`);
+  // Categoria e dimensões: da filial e ativas (na edição, as que o título já tem podem ficar).
+  await validarReferenciasDoLancamento(
+    filialId,
+    {
+      categoriaFinanceiraId: campos.categoriaFinanceiraId,
+      centroCustoId: campos.centroCustoId,
+      centroLucroId: campos.centroLucroId,
+      safraId: campos.safraId,
+      projetoId: campos.projetoId,
+    },
+    { db, atual },
+  );
+  if (
+    campos.contaBancariaId &&
+    !(await db.contaBancaria.findFirst({ where: { id: campos.contaBancariaId, filialId } }))
+  ) {
+    throw new Error("Conta bancária não pertence à filial ativa");
+  }
+  // Conta inativa não recebe título novo (o que cair nela ficaria fora das telas de saldo); na edição, a já
+  // escolhida pode ficar.
+  if (campos.contaBancariaId && campos.contaBancariaId !== atual.contaBancariaId) {
+    const conta = await db.contaBancaria.findFirst({ where: { id: campos.contaBancariaId }, select: { ativo: true } });
+    if (conta && !conta.ativo) {
+      throw new Error("Conta bancária inativa: escolha uma conta ativa (ou reative esta no cadastro)");
     }
   }
 
@@ -190,6 +201,12 @@ export async function validarReferenciasDoTitulo(
   if (!contraparte) {
     throw new Error(
       `${tipo === "PAGAR" ? "Fornecedor" : "Cliente"} não pertence à empresa ativa`,
+    );
+  }
+  // Inativo não recebe título novo; na edição, o já escolhido pode ficar (só não troca para outro inativo).
+  if (!contraparte.ativo && contraparte.id !== atual.contraparteId) {
+    throw new Error(
+      `${tipo === "PAGAR" ? "Fornecedor" : "Cliente"} inativo: reative o cadastro para lançar título para ele`,
     );
   }
 
@@ -218,6 +235,9 @@ const INCLUDE_LISTAGEM_TITULOS = {
 /** Só a tela: a API devolve `INCLUDE_LISTAGEM_TITULOS` cru, então estas relações não podem vazar para lá. */
 const INCLUDE_TELA_TITULOS = {
   ...INCLUDE_LISTAGEM_TITULOS,
+  // Banco do cadastro, para os dados bancários no detalhe do título e na baixa.
+  fornecedor: { include: { banco: { select: { codigo: true, nome: true } } } },
+  cliente: { include: { banco: { select: { codigo: true, nome: true } } } },
   parcelas: {
     include: {
       // A tela lista as baixas na parcela (todas, inclusive rejeitadas) com conta, pessoas e se dá para estornar.
@@ -246,10 +266,15 @@ const ORDEM_LISTAGEM_TITULOS = [
 
 type TituloListado = Prisma.TituloGetPayload<{ include: typeof INCLUDE_LISTAGEM_TITULOS }>;
 
-function whereListagemTitulos(filialId: string, tipo: TipoTitulo, filtros: FiltroTitulosApi): Prisma.TituloWhereInput {
+function whereListagemTitulos(
+  filialId: string,
+  tipo: TipoTitulo,
+  filtros: FiltroTitulosApi & Pick<FiltroTitulos, "tituloId">,
+): Prisma.TituloWhereInput {
   return {
     filialId,
     tipo,
+    ...(filtros.tituloId && { id: filtros.tituloId }),
     ...(filtros.categoriaId && { categoriaFinanceiraId: filtros.categoriaId }),
     ...(filtros.contraparteId &&
       (tipo === "PAGAR" ? { fornecedorId: filtros.contraparteId } : { clienteId: filtros.contraparteId })),
@@ -423,7 +448,15 @@ export async function atualizarTitulo(sessao: SessaoAtiva, id: string, dados: Ti
 
   const anterior = await prisma.titulo.findUniqueOrThrow({ where: { id, filialId: sessao.filialId } });
 
-  await validarReferenciasDoTitulo(sessao, anterior.tipo, dados);
+  await validarReferenciasDoTitulo(sessao, anterior.tipo, dados, prisma, {
+    contraparteId: anterior.fornecedorId ?? anterior.clienteId,
+    contaBancariaId: anterior.contaBancariaId,
+    categoriaFinanceiraId: anterior.categoriaFinanceiraId,
+    centroCustoId: anterior.centroCustoId,
+    centroLucroId: anterior.centroLucroId,
+    safraId: anterior.safraId,
+    projetoId: anterior.projetoId,
+  });
 
   const campos = camposNormalizados(anterior.tipo, dados);
 

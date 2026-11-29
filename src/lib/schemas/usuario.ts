@@ -37,3 +37,12 @@ export const atualizarPerfilSchema = z.object({
   usuarioId: z.string().min(1),
   perfil: z.enum(PERFIS),
 });
+
+export const trocarSenhaSchema = z
+  .object({
+    atual: z.string().min(1, "Informe a senha atual"),
+    nova: z.string().min(8, "A nova senha deve ter ao menos 8 caracteres"),
+    confirmacao: z.string(),
+  })
+  .refine((d) => d.nova === d.confirmacao, { message: "A confirmação não confere com a nova senha", path: ["confirmacao"] })
+  .refine((d) => d.nova !== d.atual, { message: "A nova senha deve ser diferente da atual", path: ["nova"] });

@@ -17,6 +17,8 @@ import {
   situacoesParaCancelar,
 } from "./recepcaoFruto";
 import { registrarMovimento } from "./estoque";
+import { criarAjuste, estornarAjuste } from "./ajusteEstoque";
+import { ajusteSchema } from "@/lib/schemas/ajusteEstoque";
 import { adicionarConsumo, criarOP } from "./ordemProducao";
 import { registrarBaixa } from "./baixa";
 import { cabecalhoOPSchema, consumoSchema } from "@/lib/schemas/ordemProducao";
@@ -163,6 +165,54 @@ describe("recepção de fruto", () => {
     await expect(criarRecepcao(fx.sessao("PRODUCAO"), terceiro())).rejects.toThrow(MSG_SEM_CATEGORIA);
   });
 
+  test("categoria da configuração inativada: a recusa aponta para a configuração", async () => {
+    await prisma.configuracaoProducao.update({
+      where: { filialId: fx.filialAId },
+      data: { categoriaCompraFrutoId: cat.categoriaCompraId },
+    });
+    await prisma.categoriaFinanceira.update({ where: { id: cat.categoriaCompraId }, data: { ativo: false } });
+    try {
+      await expect(criarRecepcao(fx.sessao("PRODUCAO"), terceiro())).rejects.toThrow(
+        "A categoria de compra de fruto da Configuração de produção está inativa: escolha outra lá ou reative o " +
+          "cadastro",
+      );
+    } finally {
+      await prisma.categoriaFinanceira.update({ where: { id: cat.categoriaCompraId }, data: { ativo: true } });
+      // Volta ao estado do teste anterior (sem categoria).
+      await prisma.configuracaoProducao.update({
+        where: { filialId: fx.filialAId },
+        data: { categoriaCompraFrutoId: null },
+      });
+    }
+  });
+
+  test("safra encerrada ou inativa é recusada; em andamento passa", async () => {
+    const safra = (nome: string, status: "ENCERRADO" | "EM_ANDAMENTO", ativo = true) =>
+      prisma.safra.create({
+        data: {
+          filialId: fx.filialAId,
+          nome,
+          status,
+          ativo,
+          dataInicio: new Date("2025-08-01"),
+          dataFim: new Date("2026-07-31"),
+        },
+      });
+    const encerrada = await safra("2024/25", "ENCERRADO");
+    const inativa = await safra("2023/24", "EM_ANDAMENTO", false);
+    const aberta = await safra("2025/26", "EM_ANDAMENTO");
+
+    await expect(criarRecepcao(fx.sessao("PRODUCAO"), propria({ safraId: encerrada.id }))).rejects.toThrow(
+      "Safra encerrada: escolha outra ou mude o status da safra",
+    );
+    await expect(criarRecepcao(fx.sessao("PRODUCAO"), propria({ safraId: inativa.id }))).rejects.toThrow(
+      "Safra inativa: escolha outra ou reative o cadastro",
+    );
+    await expect(criarRecepcao(fx.sessao("PRODUCAO"), propria({ safraId: aberta.id }))).resolves.toMatchObject({
+      loteId: expect.any(String),
+    });
+  });
+
   test("descarte igual ao bruto é recusado e nada é gravado", async () => {
     const antes = await contar();
     await expect(criarRecepcao(fx.sessao("PRODUCAO"), propria({ pesoBruto: "10", descarte: "10" }))).rejects.toThrow(
@@ -258,6 +308,25 @@ describe("recepção de fruto", () => {
     await expect(cancelarRecepcao(fx.sessao("PRODUCAO"), r.recepcaoId, "Erro")).rejects.toThrow(
       "O lote já teve movimentação; não é possível excluir a recepção",
     );
+  });
+
+  test("ajuste estornado não impede excluir a recepção (lista e item)", async () => {
+    const r = await criarRecepcao(fx.sessao("PRODUCAO"), propria());
+    const ajuste = await criarAjuste(
+      fx.sessao("PRODUCAO"),
+      ajusteSchema.parse({
+        loteId: r.loteId,
+        data: "2026-11-09",
+        sentido: "SAIDA",
+        quantidadeKg: "1",
+        motivo: "AVARIA",
+      }),
+    );
+    await estornarAjuste(fx.sessao("PRODUCAO"), ajuste.id, "Lote errado");
+    const recepcao = await prisma.recepcaoFruto.findUniqueOrThrow({ where: { id: r.recepcaoId } });
+    expect((await situacoesParaCancelar([recepcao])).get(r.recepcaoId)).toEqual({ podeCancelar: true });
+    await cancelarRecepcao(fx.sessao("PRODUCAO"), r.recepcaoId, "Erro");
+    expect(Number((await prisma.lote.findUniqueOrThrow({ where: { id: r.loteId } })).saldoKg)).toBe(0);
   });
 
   test("cancelar é recusado depois de o lote ser consumido numa OP", async () => {
@@ -369,6 +438,53 @@ describe("recepção de fruto", () => {
     const recepcao = await prisma.recepcaoFruto.findUniqueOrThrow({ where: { id: r.recepcaoId } });
     expect(recepcao).toMatchObject({ qualidade: "A", documento: "Romaneio 5", observacao: "Chegou úmido" });
     expect(await prisma.auditLog.count({ where: { entidadeId: r.recepcaoId, acao: "ATUALIZAR" } })).toBe(1);
+  });
+
+  test("romaneio editado vai para o documento da conta a pagar, com auditoria do título", async () => {
+    const r = await criarRecepcao(fx.sessao("PRODUCAO"), terceiro());
+    await atualizarDadosRecepcao(fx.sessao("PRODUCAO"), r.recepcaoId, { documento: "152", observacao: null });
+    const titulo = await prisma.titulo.findUniqueOrThrow({ where: { id: r.tituloId! } });
+    expect(titulo.documento).toBe("152");
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { entidadeId: r.tituloId!, acao: "ATUALIZAR" } });
+    expect(log.valorAnterior).toMatchObject({ documento: `RF-${r.codigoLote}` });
+    expect(log.valorNovo).toMatchObject({ documento: "152" });
+
+    // Romaneio apagado: o título volta ao documento gerado pela recepção.
+    await atualizarDadosRecepcao(fx.sessao("PRODUCAO"), r.recepcaoId, { documento: null, observacao: null });
+    const depois = await prisma.titulo.findUniqueOrThrow({ where: { id: r.tituloId! } });
+    expect(depois.documento).toBe(`RF-${r.codigoLote}`);
+  });
+
+  test("título com documento mudado à mão não é sobrescrito pelo romaneio", async () => {
+    const r = await criarRecepcao(fx.sessao("PRODUCAO"), terceiro());
+    await prisma.titulo.update({ where: { id: r.tituloId! }, data: { documento: "NF 900" } });
+    await atualizarDadosRecepcao(fx.sessao("PRODUCAO"), r.recepcaoId, { documento: "152", observacao: null });
+    const titulo = await prisma.titulo.findUniqueOrThrow({ where: { id: r.tituloId! } });
+    expect(titulo.documento).toBe("NF 900");
+    const recepcao = await prisma.recepcaoFruto.findUniqueOrThrow({ where: { id: r.recepcaoId } });
+    expect(recepcao.documento).toBe("152");
+  });
+
+  test("título com pagamento registrado não recebe o romaneio", async () => {
+    const r = await criarRecepcao(fx.sessao("PRODUCAO"), terceiro());
+    const parcela = await prisma.parcela.findFirstOrThrow({ where: { tituloId: r.tituloId! } });
+    const banco = await prisma.banco.findFirstOrThrow();
+    const conta = await prisma.contaBancaria.create({
+      data: { filialId: fx.filialAId, bancoId: banco.id, agencia: "1", conta: `R-${Date.now()}`, tipo: "CORRENTE" },
+    });
+    await prisma.baixa.create({
+      data: {
+        parcelaId: parcela.id,
+        data: new Date("2026-11-10"),
+        valorPago: 240,
+        contaBancariaId: conta.id,
+        usuarioId: fx.usuarioId,
+        statusAprovacao: "PENDENTE",
+      },
+    });
+    await atualizarDadosRecepcao(fx.sessao("PRODUCAO"), r.recepcaoId, { documento: "152", observacao: null });
+    const titulo = await prisma.titulo.findUniqueOrThrow({ where: { id: r.tituloId! } });
+    expect(titulo.documento).toBe(`RF-${r.codigoLote}`);
   });
 
   test("listarRecepcoes filtra por período, fruta e origem, só da filial", async () => {

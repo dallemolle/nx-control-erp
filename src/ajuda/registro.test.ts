@@ -174,7 +174,7 @@ describe("registro da ajuda", () => {
     ["talhoes", "Talhões", 1],
     ["locais-armazenamento", "Locais de armazenamento", 1],
     ["insumos", "Insumos", 2],
-    ["usuarios", "Usuários", 4],
+    ["usuarios", "Usuários", 5],
     ["empresas", "Empresas", 3],
     ["filiais", "Filiais", 1],
     ["configuracao-producao", "Configuração de produção", 3],

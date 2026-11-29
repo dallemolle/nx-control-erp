@@ -7,6 +7,7 @@ import { listarCentrosCusto } from "@/server/services/centroCusto";
 import { listarCentrosLucro } from "@/server/services/centroLucro";
 import { listarSafras } from "@/server/services/safra";
 import { listarProjetos } from "@/server/services/projeto";
+import { encerradosPorUltimo } from "@/lib/encerradosPorUltimo";
 import { listarContasBancarias } from "@/server/services/contaBancaria";
 import { TituloDialogForm } from "../_titulos/titulo-dialog-form";
 import { ContasClientePanel } from "../_titulos/contas-client-panel";
@@ -18,6 +19,7 @@ import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { BotaoAjuda } from "@/components/ajuda/botao-ajuda";
 import { contarRejeicoesEmAberto } from "@/server/services/baixa";
 import { AvisoRejeitadas } from "../_titulos/aviso-rejeitadas";
+import { AvisoTituloEmFoco } from "../_titulos/aviso-titulo-em-foco";
 
 function paramCru(valor: string | string[] | undefined): string | undefined {
   return Array.isArray(valor) ? valor[0] : valor;
@@ -34,6 +36,7 @@ type SearchParams = {
   vencimentoDe?: string | string[];
   vencimentoAte?: string | string[];
   rejeitadas?: string | string[];
+  titulo?: string | string[];
 };
 
 export default async function ContasAReceberPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -64,8 +67,8 @@ export default async function ContasAReceberPage({ searchParams }: { searchParam
     listarCategoriasFinanceiras(sessao.filialId),
     listarCentrosCusto(sessao.filialId),
     listarCentrosLucro(sessao.filialId),
-    listarSafras(sessao.filialId),
-    listarProjetos(sessao.filialId),
+    listarSafras(sessao.filialId).then((lista) => encerradosPorUltimo(lista, "encerrada")),
+    listarProjetos(sessao.filialId).then((lista) => encerradosPorUltimo(lista, "encerrado")),
     listarContasBancarias(sessao.filialId),
     contarRejeicoesEmAberto(sessao.filialId, "RECEBER"),
   ]);
@@ -80,6 +83,7 @@ export default async function ContasAReceberPage({ searchParams }: { searchParam
     contasBancarias: contasBancarias.map((conta) => ({
       id: conta.id,
       nome: nomeDaContaBancaria(conta),
+      ativo: conta.ativo,
     })),
   };
 
@@ -120,6 +124,9 @@ export default async function ContasAReceberPage({ searchParams }: { searchParam
           projetos: opcoes.projetos,
         }}
       />
+      {filtros.tituloId ? (
+        <AvisoTituloEmFoco documento={titulos[0]?.documento ?? null} hrefTodos="/financeiro/contas-a-receber" />
+      ) : null}
       <AvisoRejeitadas
         quantidade={rejeicoesEmAberto}
         href="/financeiro/contas-a-receber?rejeitadas=1"
@@ -134,6 +141,7 @@ export default async function ContasAReceberPage({ searchParams }: { searchParam
         podeBaixar={podeBaixar}
         podeAprovar={podeAprovar}
         filtroAtivo={algumFiltroAtivo(filtros)}
+        tituloEmFocoId={filtros.tituloId}
       />
     </div>
   );

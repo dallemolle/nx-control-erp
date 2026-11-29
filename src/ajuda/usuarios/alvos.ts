@@ -2,7 +2,8 @@
  * Alvos que cada cena desenha. Os roteiros só podem apontar para estes (ver `construtorDeRoteiros`).
  * Alguns guardam estado: `lista.joana` e `lista.lucia` = "sim" depois de salvas; `lista.perfil-rita` = o perfil da
  * Rita; `lista.pedro` = o status do Pedro (Ativo ou Inativo); `acessos.rita-igarape` e `acessos.rita-igarape-alteracao`
- * = "sim" quando marcados; `chaves.nova` = "sim" depois de gerar; `chaves.antiga` = "Revogada" depois de revogar.
+ * = "sim" quando marcados; `chaves.nova` = "sim" depois de gerar; `chaves.antiga` = "Revogada" depois de revogar;
+ * `redefinir.senha` = "sim" depois de redefinir.
  */
 export const ALVOS = {
   lista: [
@@ -14,6 +15,7 @@ export const ALVOS = {
     "lista.voce",
     "lista.pedro",
     "lista.desativar-pedro",
+    "lista.redefinir-maria",
     "lista.chaves-carlos",
   ],
   novo: [
@@ -44,4 +46,5 @@ export const ALVOS = {
     "chaves.antiga",
     "chaves.revogar",
   ],
+  redefinir: ["redefinir.confirmar", "redefinir.senha", "redefinir.copiar"],
 } as const;

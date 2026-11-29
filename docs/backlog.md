@@ -54,6 +54,12 @@ para ser retomado sem precisar reconstruir o raciocínio original.
   negativo) e a observação do índice em `src/ajuda/comparacao-safras/`;
   manual, seção 4.3 (frase "o orçado que faz sentido é o resultado
   esperado").
+  **Atualização (2026-11-27, item 16):** o Orçamento mensal passou a mostrar
+  a coluna Previsto (realizado + projetado) e a Variação sobre ela, a mesma
+  base do Estouro. Ao corrigir o sinal aqui, levar a Comparação entre safras
+  para a mesma regra (Previsto e Variação sobre ele) e trocar o passo
+  "Variação: realizado menos orçado" do roteiro em
+  `src/ajuda/comparacao-safras/roteiros.ts`.
 
 ## API REST de automação (lançamentos via agente)
 
@@ -403,113 +409,6 @@ módulos ainda não estão em uso). Os demais estão com prioridade a definir.
 Mesmo formato e mesma numeração das lacunas do Financeiro (a numeração
 continua, para cada item ter um número único). Prioridade a definir.
 
-### 15. Realizado do Orçamento ignora o sentido do lançamento
-
-- **Problema:** `buscarRealizadoPorCategoria` (`src/server/services/orcamento.ts`)
-  soma `lancamento.valor` sem olhar `tipo` (ENTRADA/SAIDA). E o lançamento
-  manual da Tesouraria e o avulso da Conciliação deixam escolher qualquer
-  categoria em qualquer sentido (a lista não filtra receita/despesa), sem
-  validação no serviço.
-- **Exemplo:** a Agro Insumos devolve R$ 200,00 de adubo. A tesouraria lança
-  uma entrada de R$ 200,00 na categoria Insumos Agrícolas. No Orçamento, o
-  realizado de Insumos **sobe** R$ 200,00 em vez de cair, e pode até marcar
-  Estouro por causa da devolução.
-- **Onde:** `src/server/services/orcamento.ts` (`buscarRealizadoPorCategoria`);
-  `src/app/(dashboard)/financeiro/tesouraria/lancamento-dialog-form.tsx` e
-  `src/app/(dashboard)/financeiro/conciliacao/campos-lancamento-avulso.tsx`
-  (lista de categorias).
-- **Impacto:** realizado inflado e estouro falso em qualquer categoria com
-  estorno, devolução ou lançamento no sentido "contrário".
-- **Caminhos:** somar com sinal conforme o tipo da categoria (saída numa
-  despesa soma, entrada numa despesa abate; o inverso para receita); e/ou
-  filtrar a lista de categorias pelo sentido do lançamento, deixando a
-  devolução como exceção explícita.
-- **Cuidados:** o Fluxo por dimensão já separa entradas e saídas
-  (`fluxoDeCaixaPorDimensao.ts`); conferir a Comparação entre safras na sessão
-  da ajuda dela. Dados já lançados no sentido "errado" mudam de valor quando a
-  regra mudar.
-- **Ao corrigir:** passo "Realizado" do roteiro `ler-comparativo` em
-  `src/ajuda/orcamento/roteiros.ts`, se a regra virar "com sinal"; manual,
-  seção 4.1.
-
-### 16. Variação e Estouro do Orçamento medem coisas diferentes
-
-- **Problema:** em `montarLinhaComparativo`, a Variação (e a Variação %) é
-  realizado − orçado, mas o alerta de Estouro é realizado + projetado > orçado.
-  O selo "Estouro" aparece dentro da célula da Variação.
-- **Exemplo:** na ajuda, Insumos Agrícolas em novembro: orçado R$ 1.500,00,
-  realizado R$ 800,00, projetado R$ 1.000,00. A célula mostra "−R$ 700,00
-  Estouro" e −46.7%: o número diz "sobrou" e o selo diz "estourou".
-- **Onde:** `src/server/services/orcamento.ts` (`montarLinhaComparativo`),
-  `src/app/(dashboard)/controladoria/orcamento/page.tsx` e a exportação
-  (`orcamento/export/route.ts`, colunas Variação e Estouro).
-- **Impacto:** leitura confusa justamente no indicador principal da tela; quem
-  olha só a variação acha que está dentro do orçado.
-- **Caminhos:** mostrar uma coluna "Previsto" (realizado + projetado) e a
-  variação sobre ela; ou manter a variação do realizado e levar o selo para
-  uma coluna própria ("Situação"); ou as duas variações lado a lado.
-- **Cuidados:** a Comparação entre safras usa a mesma variação (só o
-  realizado), mas não tem alerta de estouro (`orcamentoSafra.ts`): decidir a
-  regra para as duas telas juntas. Testes de `orcamento.test.ts` fixam a regra
-  atual.
-- **Ao corrigir:** dica do passo "Linha vermelha com Estouro" do roteiro
-  `ler-comparativo` (explica a diferença) e a réplica
-  (`src/ajuda/orcamento/cenas.tsx`, colunas); manual, seção 4.1 (frase "mesmo
-  que a variação... ainda seja negativa").
-
-### 17. Grade do Orçamento: sem meses, sem confirmação e fácil de errar
-
-- **Problema:** na grade "Valores orçados", (a) os 12 campos não têm o nome do
-  mês; (b) ao rolar para o lado, o nome da categoria some; (c) o Salvar não
-  mostra "salvo" (`state.sucesso` do `LinhaOrcamentoForm` não é usado); (d)
-  campo numérico aceita "1.500", que é lido como R$ 1,50 sem aviso; (e)
-  receita e despesa aparecem misturadas, sem indicar o tipo; (f) a Variação %
-  sai com ponto ("17.5%"), fora do padrão brasileiro do resto da tela.
-- **Exemplo:** para orçar novembro, o usuário conta 11 campos a partir da
-  esquerda; se errar, grava outubro, e nada na tela confirma o que foi salvo.
-- **Onde:** `src/app/(dashboard)/controladoria/orcamento/linha-orcamento-form.tsx`
-  e `page.tsx`.
-- **Impacto:** erro de digitação silencioso no orçamento, que alimenta o
-  estouro e as decisões do mês.
-- **Caminhos:** cabeçalho com os meses (Jan…Dez) e coluna do nome fixa
-  (`sticky`); mensagem "Salvo" na linha; campo de moeda como nos títulos
-  (vírgula decimal, sem ambiguidade de ponto); agrupar por Receita/Despesa;
-  formatar a Variação % com vírgula.
-- **Cuidados:** a grade rola na horizontal no celular (comentário no
-  `page.tsx`); manter. A Comparação entre safras tem um formulário parecido
-  (`comparacao-safras/linha-safra-form.tsx`), com os mesmos problemas (c), (d)
-  e (f): corrigir junto, e ajustar o roteiro `orcar-safra` (dica do ponto de
-  milhar, "E depois?" sem mensagem de salvo) e o `comparar-safras` ("-17.5%",
-  "9.1%").
-- **Ao corrigir:** roteiro `orcar-ano` (dica "A grade não mostra o nome dos
-  meses", explicação do valor com ponto e a dica do ponto de milhar, texto do
-  "E depois?" sobre não haver mensagem de salvo), passo da Venda de produtos
-  ("17.5%") e o teste `roteiros.test.ts`; a réplica em `cenas.tsx`.
-
-### 18. Fluxo por dimensão sem total e sem aviso de visão filtrada
-
-- **Problema:** a tabela de `controladoria/fluxo-por-dimensao/page.tsx` (e a
-  exportação) não tem linha de total, e a coluna "Saldo" é entradas − saídas
-  do mês (realizado + projetado), não um saldo. Com o filtro Fiscal/Gerencial,
-  a tela não mostra o aviso de visão filtrada que as telas de fluxo do
-  Financeiro mostram (`AvisoVisaoFiltrada`).
-- **Exemplo:** para conferir com o Fluxo de caixa de novembro, o usuário
-  precisa somar as linhas à mão (na ajuda, R$ 24.774,10 no total). Com
-  "Fiscal" selecionado, o saque e o recibo somem sem nenhum aviso na tela.
-- **Onde:** `src/app/(dashboard)/controladoria/fluxo-por-dimensao/page.tsx` e
-  `export/route.ts`.
-- **Impacto:** relatório difícil de conciliar com os outros fluxos; "Saldo"
-  pode ser lido como saldo bancário da área.
-- **Caminhos:** linha de total no fim (tela e exportação); renomear "Saldo"
-  para "Resultado do mês" ou "Líquido"; mostrar o aviso de visão filtrada
-  (reaproveitar o componente do Financeiro, ajustando o texto).
-- **Cuidados:** com a lacuna 10 aberta, o total soma as duas pernas das
-  transferências em entradas e saídas (o líquido fica certo).
-- **Ao corrigir:** roteiro `ler-por-dimensao` (passo "Saldo" e o "E depois?"
-  que manda somar as linhas) e o passo "Veja o que mudou" do
-  `filtrar-exportar`, que avisa que não há aviso; a réplica em
-  `src/ajuda/fluxo-por-dimensao/cenas.tsx`.
-
 ### 19. Sem rateio: um título só pode ter um centro de custo
 
 - **Problema:** título e lançamento têm um único `centroCustoId`,
@@ -541,216 +440,17 @@ continua, para cada item ter um número único). Prioridade a definir.
   safras e na sua exportação. A ajuda da Comparação (réplica, passo "Status" e
   a frase do `filtrar-exportar`) foi ajustada junto. Histórico.
 
-### 21. Pendência fiscal: o link não abre o título
-
-- **Problema:** em "Pendências fiscais" (`controladoria/fiscal-gerencial/
-  page.tsx`), o link do documento abre Contas a pagar/receber filtrada só pelo
-  parceiro e pela classificação Fiscal. O usuário ainda precisa achar o
-  título na lista, abrir a linha para anexar e clicar em Editar para completar
-  os dados.
-- **Exemplo:** a Agro Insumos tem 20 notas fiscais no ano; para completar a
-  chave da NF-e 2210, o link mostra as 20 e o usuário procura a certa.
-- **Onde:** `page.tsx` (montagem do `href`); as listas de títulos em
-  `src/app/(dashboard)/financeiro/_titulos/` não têm hoje um parâmetro para
-  abrir um título específico.
-- **Impacto:** a tela que existe para resolver pendências torna a resolução
-  trabalhosa justamente para os parceiros com mais notas.
-- **Caminhos:** aceitar `?titulo=<id>` nas listas (filtrar por ele e abrir a
-  linha já expandida, com Anexos visível); ou abrir o formulário de edição
-  direto da tela de pendências.
-- **Cuidados:** permissão (quem só lê pode ver a pendência, mas não editar);
-  o filtro de busca da lista não deve ficar "preso" no título depois.
-- **Ao corrigir:** passo "Clique no documento" do roteiro `pendencias` em
-  `src/ajuda/fiscal-gerencial/roteiros.ts` (diz que o link não abre o título
-  direto).
-
 ## Produção — lacunas achadas ao escrever a ajuda contextual
 
-Numeração continua a do Financeiro e da Controladoria.
-
-### 22. Romaneio corrigido na recepção não chega à conta a pagar
-
-- **Problema:** na criação, o "Romaneio / NF" da recepção vira o documento da
-  conta a pagar (ou `RF-<lote>`, se vazio). O "Editar" da recepção muda o
-  romaneio só na recepção (`atualizarDadosRecepcao`); o título continua com o
-  documento antigo, sem aviso.
-- **Exemplo:** o José da Silva entrega açaí sem romaneio; a conta nasce como
-  "RF-FA-261120-01". No dia seguinte o romaneio 152 chega e é lançado pelo
-  Editar: a recepção mostra 152, Contas a pagar continua "RF-FA-261120-01".
-- **Onde:** `src/server/services/recepcaoFruto.ts` (`atualizarDadosRecepcao`);
-  o formulário em `producao/recepcao/recepcao-acoes.tsx`.
-- **Impacto:** o financeiro procura o pagamento pelo romaneio e não acha; os
-  dois registros da mesma carga discordam.
-- **Caminhos:** ao editar o romaneio, atualizar também o documento do título
-  enquanto ele não tiver baixa (e registrar na auditoria); ou avisar no
-  diálogo que o título precisa ser editado em Contas a pagar.
-- **Cuidados:** título com baixa ou já conciliado; título com documento já
-  mudado à mão em Contas a pagar (não sobrescrever sem perguntar).
-- **Ao corrigir:** passo "Corrija e salve" do roteiro `corrigir-excluir` em
-  `src/ajuda/recepcao/roteiros.ts` (diz que o documento da conta não muda).
-
-### 23. Aba Processo da OP perde o que não foi salvo, sem aviso
-
-- **Problema:** na OP, a aba Processo (branqueamento, água, caroço, perda,
-  observação) só grava com "Salvar processo". As abas são links: trocar de
-  aba, ou sair da tela, descarta o que foi digitado, sem aviso.
-- **Exemplo:** a operadora digita 85 °C, 10 s, 400 L, 450 kg e 20 kg e clica
-  em "Produção" para conferir a polpa; volta e os campos estão como antes. O
-  balanço continua "Verificar" e ela não sabe por quê.
-- **Onde:** `producao/processamento/[numero]/processo-form.tsx` e as abas em
-  `[numero]/page.tsx`.
-- **Impacto:** retrabalho e OP encerrada com "Verificar" confirmado por
-  engano (a confirmação parece só burocracia quando o número "foi digitado").
-- **Caminhos:** avisar ao sair com alterações não salvas (o editor de tema já
-  faz isso com `beforeunload`; as abas precisam de um aviso próprio, porque são
-  navegação do Next); ou salvar ao sair do campo.
-- **Cuidados:** não salvar sozinho valores parciais que mudem o status de
-  "Verificar" sem a pessoa ver; OP encerrada não tem formulário.
-- **Ao corrigir:** dica do passo "Salvar processo" do roteiro
-  `insumos-processo` em `src/ajuda/processamento/roteiros.ts`.
-
-### 24. Estoque: data de referência não mostra o estoque de outro dia
-
-- **Problema:** a "Data de referência" do Estoque muda só a conta dos dias e
-  do status (OK, Vencendo, Vencido). O saldo é sempre o atual. O manual dizia
-  que ela mostrava "como estava (ou estará) o estoque em outro dia" (texto
-  corrigido em 2026-11-20).
-- **Exemplo:** um lote de 300 kg vendido inteiro ontem; com a data de
-  referência de anteontem, ele não aparece (está zerado), e os cartões não
-  contam esses 300 kg.
-- **Onde:** `src/server/services/estoque.ts` (`listarLotes` e
-  `resumoPorStatus` leem `saldoKg` do lote); `producao/estoque/page.tsx`.
-- **Impacto:** quem precisa do estoque de fim de mês (inventário,
-  contabilidade) não tem como tirar depois do dia; e quem confia no rótulo
-  pode tomar a foto atual por histórica.
-- **Caminhos:** calcular o saldo na data somando os movimentos até ela (a
-  tabela de movimentos já existe), com valor a custo na data; ou renomear o
-  campo para "Calcular vencimento em" e criar uma posição de estoque por data
-  no Relatório mensal.
-- **Cuidados:** lotes filhos de transferência, estornos e OPs reabertas
-  (custo do lote muda); desempenho com muitos movimentos.
-- **Ao corrigir:** dica do passo "Mude a data de referência" do roteiro
-  `filtrar-referencia` em `src/ajuda/estoque/roteiros.ts` (o Passo a passo,
-  que também citava o campo, foi aposentado em 2026-11-21).
-
-### 25. Ajuste de estoque errado não tem estorno
-
-- **Problema:** ajuste lançado não pode ser editado nem excluído. Para
-  corrigir, é preciso lançar o ajuste contrário, com motivo "Outro" ou
-  "Inventário", sem nenhum vínculo com o ajuste errado.
-- **Exemplo:** a Maria lança saída de 10 kg no AMC-261120-01 quando era no
-  AMC-261118-01. A lista passa a ter três linhas (a errada, a entrada que a
-  desfaz e a certa) e o filtro por motivo mostra "perdas" que não existiram.
-- **Onde:** `src/server/services/ajusteEstoque.ts` (só `criarAjuste`);
-  `producao/ajustes/page.tsx` (lista sem ações).
-- **Impacto:** relatório de perdas inflado e histórico difícil de ler. Pior:
-  o ajuste conta como movimento do lote mesmo desfeito, então a recepção
-  daquele lote não pode mais ser excluída e a OP da polpa não pode mais ser
-  reaberta nem cancelada.
-- **Caminhos:** "Estornar" no ajuste (com motivo, gera o movimento contrário
-  ligado ao original e some dos totais de perda); ou excluir ajuste do mesmo
-  dia, enquanto o lote não teve outro movimento depois.
-- **Cuidados:** saldo não pode ficar negativo ao estornar uma entrada;
-  auditoria; a regra de "lote com movimento" da recepção e da OP deveria
-  ignorar o par ajuste/estorno.
-- **Ao corrigir:** roteiro `corrigir-ajuste` em
-  `src/ajuda/ajustes/roteiros.ts` (ensina o ajuste contrário) e o "E depois?"
-  dele.
+Numeração continua a do Financeiro e da Controladoria. Itens 22 a 25 feitos em 2026-11-27; nada pendente.
 
 ## Vendas — lacunas achadas ao escrever a ajuda contextual
 
-Numeração continua a da Produção.
-
-### 26. Lista de lotes do pedido não diz qual vencido está liberado
-
-- **Problema:** no Novo pedido, todo lote com validade anterior à data do
-  pedido aparece com "· VENCIDO", liberado pelo gestor ou não. Só depois de
-  escolher o lote o formulário diz "Liberado até ..." ou "Lote vencido: peça a
-  liberação ao gestor".
-- **Exemplo:** em 21/11 a lista mostra FC-261117-01 e AMR-261118-01, os dois
-  "VENCIDO". O FC foi liberado até 21/11 e pode sair; o AMR não. A vendedora
-  precisa escolher cada um para descobrir.
-- **Onde:** rótulo do lote em `vendas/pedidos/novo/pedido-form.tsx` (o
-  `liberadoAte` já chega em `opcoes.lotes`).
-- **Impacto:** tentativa e erro no balcão; e lote liberado (que o gestor quer
-  escoar primeiro) parece proibido e fica para trás.
-- **Caminhos:** mostrar "· VENCIDO · liberado até dd/mm" quando a liberação
-  cobre a data do pedido; ou separar os vencidos não liberados no fim da lista
-  (ou escondê-los).
-- **Cuidados:** a liberação vale pela data do pedido, que pode ser mudada
-  depois de escolher o lote (o rótulo tem de acompanhar a data).
-- **Ao corrigir:** passos "Lote vencido não sai" e "A não ser que o gestor
-  tenha liberado" do roteiro `lancar-a-vista` em
-  `src/ajuda/pedidos/roteiros.ts` e a cena `CenaLotes` em
-  `src/ajuda/pedidos/cenas.tsx`.
-
-### 27. Entrega marcada como entregue não pode ser corrigida
-
-- **Problema:** depois de "Entregue", o botão some e o "Editar" só muda data
-  prevista, endereço, responsável e observação. A data da entrega e o
-  "Recebido por" ficam como foram lançados, e a entrega não volta para Em
-  rota. O serviço (`atualizarEntrega`) já aceita esses campos e o status; falta
-  a tela.
-- **Exemplo:** a Rita marca o 131 como entregue em 23/11, recebido pelo Rui,
-  mas quem recebeu foi a Lúcia, no dia 24 — ou clicou no pedido errado. Não há
-  como corrigir pela tela; o atraso e o nome ficam errados para sempre.
-- **Onde:** `vendas/_shared/entrega-acoes.tsx` (`EditarEntrega` e a regra que
-  esconde `MarcarEntregue`).
-- **Impacto:** atraso de entrega (e o alerta do Painel) e o comprovante de
-  quem recebeu ficam errados; a única saída é cancelar o pedido inteiro e
-  lançar de novo, o que desfaz estoque e financeiro sem motivo.
-- **Caminhos:** no "Editar" de entrega entregue, mostrar "Entregue em" e
-  "Recebido por"; e um "Desfazer entrega" que volta para Em rota (com
-  auditoria, que já é registrada).
-- **Cuidados:** a data de entrega não pode ficar antes da data do pedido;
-  limitar o desfazer a quem pode cancelar pedido, se o usuário preferir.
-- **Ao corrigir:** dica do passo "Clique em “Confirmar entrega”" do roteiro
-  `confirmar-entrega` em `src/ajuda/entregas/roteiros.ts`.
+Numeração continua a da Produção. Itens 26 e 27 feitos em 2026-11-27; nada pendente.
 
 ## Cadastros — lacunas achadas ao escrever a ajuda contextual
 
 Numeração continua a de Vendas.
-
-### 28. Cliente e fornecedor inativos continuam nos títulos
-
-- **Problema:** inativar um cliente tira ele do Novo pedido (a tela e o
-  serviço filtram `ativo`), mas o Contas a receber continua oferecendo o
-  cliente inativo e aceita lançar título para ele. O mesmo vale para
-  fornecedor inativo no Contas a pagar.
-- **Exemplo:** a Lanchonete Tucumã fechou e foi inativada; ela some do Novo
-  pedido, mas aparece na escolha do cliente de uma conta a receber nova.
-- **Onde:** `financeiro/contas-a-receber/page.tsx` e
-  `financeiro/contas-a-pagar/page.tsx` (usam `listarClientes` e
-  `listarFornecedores`, sem filtro) e `validarReferenciasDoTitulo` em
-  `src/server/services/titulo.ts` (não confere `ativo`).
-- **Impacto:** o inativar não faz o que promete fora de Vendas; título novo
-  para quem não deveria mais comprar nem fornecer.
-- **Caminhos:** oferecer só os ativos no título novo e recusar inativo no
-  serviço; na edição, manter o já escolhido mesmo inativo.
-- **Cuidados:** a lista do cadastro, os filtros e os relatórios continuam
-  mostrando os inativos; a operadora de cartão usa cliente e fornecedor pelo
-  CNPJ (a seção 7.7 do manual já pede reativar antes).
-- **Ao corrigir:** dica do passo "Confira o status" do roteiro
-  `inativar-cliente` em `src/ajuda/clientes/roteiros.ts`.
-
-### 29. Dados bancários do cliente e do fornecedor não aparecem em nenhuma tela
-
-- **Problema:** o cadastro guarda Pix (tipo e chave) ou depósito (banco,
-  agência, conta, tipo e titular), mas nenhuma outra tela mostra esses dados:
-  nem a lista do cadastro, nem o título, nem a baixa. Para ver, só abrindo o
-  "Editar" do cadastro.
-- **Exemplo:** para pagar o José da Silva, a tesouraria abre o título, não
-  acha a chave Pix e tem de ir a Cadastros → Fornecedores → Editar.
-- **Onde:** `meioPagamento`, `chavePix` e os demais só são lidos em
-  `cadastros/clientes/` e `cadastros/fornecedores/` (formulário e serviço).
-- **Impacto:** o dado existe mas não ajuda na hora de pagar; risco de pagar
-  na conta errada copiando de outro lugar.
-- **Caminhos:** mostrar os dados bancários do fornecedor no título a pagar e
-  na baixa (e os do cliente no título a receber, para devolução);
-  opcionalmente uma coluna na lista do cadastro.
-- **Ao corrigir:** passo "Dados bancários: opcionais" do roteiro
-  `cadastrar-cliente` e passo "A lista não muda" do `editar-cliente` em
-  `src/ajuda/clientes/roteiros.ts`.
 
 ### 30. CNPJ/CPF repetido no fornecedor mostrava o erro do banco
 
@@ -759,32 +459,6 @@ Numeração continua a de Vendas.
   documento mostrava "Unique constraint failed…". Agora, ao criar e ao
   editar, aparece "Já existe um fornecedor com este CPF/CNPJ" (teste em
   `src/server/services/fornecedor.test.ts`). Item mantido só como histórico.
-
-### 31. Conta bancária inativa: some do Fluxo (até no passado) e continua nos títulos
-
-- **Problema:** inativar uma conta tira o saldo inicial e todos os
-  lançamentos dela da Tesouraria e do Fluxo de caixa, também nos meses
-  passados, sem aviso e mesmo com saldo diferente de zero. E o Contas a
-  pagar e o Contas a receber continuam oferecendo a conta inativa (conta
-  prevista e baixa): o que for lançado nela fica fora da Tesouraria e do
-  Fluxo.
-- **Exemplo:** a conta do Santander começou 2026 com R$ 1.500 e foi zerada
-  por transferência em outubro. Inativada, o Fluxo de caixa de janeiro a
-  setembro perde R$ 1.500. Se uma baixa cair nela por engano, o dinheiro
-  "some".
-- **Onde:** `buscarSaldoEmCaixaAteDasFiliais` em
-  `src/server/services/fluxoDeCaixa.ts` e `listarResumoContas` em
-  `lancamentoBancario.ts` (filtram `ativo`); `contas-a-pagar/page.tsx` e
-  `contas-a-receber/page.tsx` (usam `listarContasBancarias` sem filtro);
-  `definirAtivoContaBancaria` em `contaBancaria.ts` (não confere saldo).
-- **Impacto:** o Fluxo de caixa de meses fechados muda depois do fato; e
-  dinheiro lançado em conta inativa não aparece em nenhum saldo.
-- **Caminhos:** recusar inativar conta com saldo contábil diferente de zero
-  (ou pedir confirmação mostrando o saldo); no Fluxo, contar a conta inativa
-  até a data em que foi inativada; oferecer só contas ativas no título novo
-  e na baixa, e recusar no serviço.
-- **Ao corrigir:** dica do passo "Confira o status" do roteiro
-  `corrigir-inativar` em `src/ajuda/contas-bancarias/roteiros.ts`.
 
 ### 32. Saldo inicial das contas bancárias aparecia sem formato
 
@@ -808,102 +482,12 @@ Numeração continua a de Vendas.
   Histórico. O item 20 (status de safra e projeto como código), o mesmo
   problema em outra tela, também foi feito.
 
-### 35. Categoria, centros, safra e projeto inativos continuam nos títulos (e a categoria, na Tesouraria)
-
-- **Problema:** inativar uma categoria tira ela do Orçamento e da operadora
-  de cartão; inativar um centro de custo ou de lucro, uma safra ou um projeto
-  tira ele da Tesouraria e da Conciliação (a safra sai também da Recepção).
-  Mas o Contas a pagar e o Contas a receber continuam oferecendo todos, e a
-  Tesouraria continua oferecendo a categoria inativa (ela filtra só centros,
-  safras e projetos).
-- **Exemplo:** "Venda de bens usados" foi inativada depois da venda do
-  trator, mas continua na escolha de categoria do título novo e do
-  lançamento da Tesouraria.
-- **Onde:** `contas-a-pagar/page.tsx`, `contas-a-receber/page.tsx` e
-  `tesouraria/page.tsx` (listas sem filtro de `ativo`) e
-  `validarReferenciasDoTitulo` em `src/server/services/titulo.ts`.
-- **Impacto:** o inativar não faz o que promete; lançamentos novos em
-  categorias e centros que deviam ter saído de uso.
-- **Caminhos:** a mesma correção dos itens 28 (cliente e fornecedor) e 31
-  (conta bancária): oferecer só os ativos no título e no lançamento novos,
-  manter o já escolhido na edição, e recusar inativo no serviço. Vale fazer
-  os três itens juntos.
-- **Ao corrigir:** dicas dos passos "Confira o status" dos roteiros
-  `inativar-categoria`, `inativar-centro-custo` e do último passo de
-  `cadastrar-centro-lucro` (`src/ajuda/categorias`, `centros-de-custo`,
-  `centros-de-lucro`); dica do último passo de `encerrar-safra` e de
-  `cadastrar-projeto` (`src/ajuda/safras`, `projetos`).
-
-### 36. O "pai" das categorias e dos centros de custo não é usado
-
-- **Problema:** categorias e centros de custo têm um campo "pai" (e a tela
-  de centros diz "Empresa → Unidade → Departamento → Centro de custo"), mas
-  nenhum relatório usa a hierarquia: o Orçamento, o Fluxo por dimensão e o
-  dashboard mostram cada item separado, sem somar os filhos no pai.
-- **Exemplo:** "Taxas de cartão" dentro de "Despesas bancárias": o
-  Orçamento mostra as duas linhas soltas, sem um total de "Despesas
-  bancárias" com as filhas.
-- **Onde:** `parentId` só é lido em `categoriaFinanceira.ts`,
-  `centroCusto.ts` e `hierarquia.ts` (cadastro e checagem de ciclo).
-- **Impacto:** quem monta a hierarquia esperando relatórios agrupados não
-  vê diferença; o manual prometia o agrupamento (corrigido em 2026-11-21).
-- **Caminhos:** no Orçamento e no Fluxo por dimensão, mostrar os pais com o
-  total dos filhos (linhas recolhíveis); ou, se a hierarquia não for
-  necessária, tirar o campo para não criar expectativa.
-- **Ao corrigir:** dicas dos passos sobre o pai em
-  `src/ajuda/categorias/index.tsx` e `src/ajuda/centros-de-custo/index.tsx`,
-  e as seções 7.2 e 7.3 do manual.
-
 ### 37. Código de projeto repetido mostrava o erro do banco de dados
 
 - **Feito (2026-11-21), na branch da ajuda de Safras e Projetos:** o projeto
   não usava `comMensagemDeDuplicidade`; agora aparece "Já existe um projeto
   com este código" (teste em
   `src/server/services/duplicidadeCadastros.test.ts`). Histórico.
-
-### 38. Safra e projeto Encerrados não bloqueiam nada, e a safra pode repetir o nome
-
-- **Problema:** o status (Planejado, Em andamento, Encerrado) só é exibido:
-  uma safra ou projeto Encerrado continua aceitando títulos, lançamentos e,
-  no caso da safra, recepções. E a safra não tem nome único na filial: dá
-  para cadastrar duas "2025/26", que aparecem iguais em todas as listas.
-- **Exemplo:** a 2024/25 está Encerrada, mas uma recepção de hoje pode ser
-  marcada nela por engano; duas "2026/27" cadastradas por duas pessoas
-  dividem os valores sem ninguém perceber.
-- **Onde:** `safraSchema`/`projetoSchema` e os serviços de título,
-  lançamento e recepção (nenhum lê `status`); `model Safra` em
-  `prisma/schema.prisma` (sem `@@unique([filialId, nome])`, o projeto tem
-  por código).
-- **Impacto:** o status não protege o fechamento da safra; nome repetido
-  embaralha a Comparação entre safras e o Fluxo por dimensão.
-- **Caminhos:** decidir se Encerrado deve bloquear lançamentos novos (ou só
-  avisar, já que uma venda pode chegar depois da colheita); criar o índice
-  único de nome da safra por filial (migração, conferindo duplicadas
-  existentes) e usar `comMensagemDeDuplicidade`.
-- **Ao corrigir:** passo "Informe o nome" de `cadastrar-safra`, passo
-  "Confira o status" de `encerrar-safra` e passo "Escolha o status" de
-  `cadastrar-projeto` (`src/ajuda/safras`, `projetos`).
-
-### 39. Local com lotes pode ser inativado, e os lotes somem da ocupação
-
-- **Problema:** `definirAtivoLocalArmazenamento` não confere se há lotes com
-  saldo no local. Inativado, o local sai do quadro "Ocupação dos locais" e do
-  filtro de local do Estoque, mas os lotes continuam lá dentro.
-- **Exemplo:** a Câmara da loja é inativada com 200 kg do AMC-261120-01/1; o
-  quadro de ocupação deixa de mostrar esses 200 kg, e não dá mais para filtrar
-  o Estoque por esse local para achá-los.
-- **Onde:** `src/server/services/localArmazenamento.ts`
-  (`definirAtivoLocalArmazenamento`); `resumoProdutoLocal` em
-  `src/server/services/estoque.ts` e `producao/estoque/page.tsx` (só locais
-  ativos).
-- **Impacto:** estoque "escondido": o saldo total continua certo, mas a
-  visão por local fica incompleta e o lote é difícil de achar.
-- **Caminhos:** recusar a inativação enquanto houver lote com saldo no local
-  ("Transfira os lotes antes de inativar"); ou permitir e manter o local
-  inativo com saldo no quadro e no filtro, marcado como inativo.
-- **Ao corrigir:** dica do último passo de `cadastrar-local`
-  (`src/ajuda/locais-armazenamento/index.tsx`) e a frase do item 4 da seção
-  7.6 do manual.
 
 ## Administração — lacunas achadas ao escrever a ajuda contextual
 
@@ -937,6 +521,11 @@ Mesma numeração das seções acima.
 
 ### 43. Não há troca nem redefinição de senha
 
+- **Feito (2026-11-28)** (spec e plano `2026-11-28-troca-de-senha*`): "Minha conta" troca a própria senha
+  pedindo a atual; Usuários tem "Redefinir senha" com senha temporária gerada e mostrada uma vez; usuário novo e
+  senha redefinida exigem troca no próximo login (`trocarSenha`); trocar ou redefinir derruba as outras sessões
+  (`senhaAlteradaEm` × `emitidoEm` do token). Só redefine quem administra todas as empresas da pessoa (vínculos inativos contam).
+  Auditoria `TROCAR_SENHA`/`REDEFINIR_SENHA` sem a senha. "Esqueci minha senha" foi para o item 67. Histórico.
 - **Problema:** a senha é definida pelo Administrador ao cadastrar o usuário
   e nunca mais muda: a pessoa não troca a própria senha e o Administrador não
   consegue redefinir. Também não há "Esqueci minha senha" no login.
@@ -987,36 +576,6 @@ Mesma numeração das seções acima.
 - **Feito (2026-11-21), na mesma branch:** "Já existe uma empresa com este
   CNPJ/CPF" e "Já existe uma filial com este CNPJ/CPF". Histórico.
 
-### 48. Cor e logo da empresa em dois lugares
-
-- **Problema:** o formulário "Editar empresa" ainda tem "Usar cor
-  personalizada" e "Logo". A cor só pinta a barra lateral e só vale enquanto
-  a empresa não tem tema salvo; o logo é o mesmo "Logo para fundo claro" do
-  Tema e marca. Quem troca a cor ali com tema salvo não vê efeito nenhum.
-- **Onde:** `empresas/empresa-dialog-form.tsx` (`corPrimaria`, `logo`),
-  `src/app/(dashboard)/layout.tsx` (usa `corPrimaria` sem tema).
-- **Impacto:** confusão: dois lugares para a mesma coisa, um que às vezes
-  não funciona.
-- **Caminhos:** tirar cor e logo do formulário e deixar só o Tema e marca
-  (a cor antiga pode virar a primária/barra lateral de um tema inicial,
-  numa migração); ou mostrar no formulário "Esta empresa tem tema: a cor
-  daqui não vale".
-- **Ao corrigir:** passo "Cor e logo: deixe para o Tema e marca" do roteiro
-  `cadastrar-empresa` (`src/ajuda/empresas/roteiros.ts`) e a réplica do
-  formulário em `src/ajuda/empresas/cenas.tsx`.
-
-### 49. Filial nova não dá acesso a ninguém
-
-- **Problema:** `criarFilial` não cria acesso para quem cadastrou. A filial
-  não aparece em "Trocar filial" de ninguém até o Administrador marcar o
-  acesso em Usuários. Já a empresa nova dá acesso ao criador na Matriz.
-- **Impacto:** quem cria a filial acha que não deu certo; passo esquecido.
-- **Caminhos:** dar Leitura e Alteração a quem criou, como na empresa nova;
-  ou, ao salvar, mostrar "Dê acesso em Usuários" com o link.
-- **Ao corrigir:** passo "Agora, dê acesso a ela" do roteiro
-  `cadastrar-filial` (`src/ajuda/filiais/index.tsx`) e a seção 8.2 do
-  manual.
-
 ### 50. Rótulo da conta de recebimento citava o cartão
 
 - **Status:** feito na branch `feat/ajuda-configuracao-producao`.
@@ -1025,51 +584,6 @@ Mesma numeração das seções acima.
   depósito da operadora e nem mostra a escolha de conta no pedido.
 - **Correção:** rótulo "Conta de recebimento (Pix e transferência)" em
   `configuracao-producao/configuracao-form.tsx`.
-
-### 51. Categoria e conta inativadas continuam na Configuração de produção
-
-- **Problema:** a tela só lista categorias e contas ativas. Se a escolhida
-  for inativada depois, o campo mostra o código interno em vez do nome, não
-  há aviso, e a conta inativa faz o Salvar ser recusado ("Conta de
-  recebimento padrão inválida") mesmo quando só se mudou outro campo. A
-  categoria inativa continua sendo usada na conta a pagar da recepção e na
-  conta a receber do pedido.
-- **Exemplo:** "Insumos Agrícolas" é inativada; as compras do José da Silva
-  continuam caindo nela, e quem abre a configuração vê um código no lugar
-  do nome.
-- **Onde:** `configuracao-producao/page.tsx` (listas com `ativo: true`),
-  `salvarConfiguracaoProducao` em `configuracaoProducao.ts` (confere `ativo`
-  só nas contas), `recepcaoFruto.ts` e `pedidoVenda.ts` (usam a categoria
-  sem conferir `ativo`).
-- **Impacto:** o inativar não faz o que promete, e a tela de configuração
-  fica travada sem explicar por quê.
-- **Caminhos:** junto com os itens 31 e 35: na configuração, mostrar a
-  escolhida mesmo inativa, marcada "(inativa)", e avisar no topo; ao
-  inativar uma categoria ou conta em uso na configuração, avisar ou
-  recusar.
-- **Ao corrigir:** dica do passo "Confira a mensagem" do roteiro
-  `preparar-recepcao-vendas` (`src/ajuda/configuracao-producao/index.tsx`).
-
-### 52. Mudar os limites da produção muda o passado
-
-- **Problema:** o "Verificar" do balanço de massa e do branqueamento e o
-  "vencendo" do estoque não são gravados: são recalculados com a
-  configuração atual. Subir a tolerância tira o "Verificar" de OPs já
-  encerradas, inclusive no Relatório de processamento e na
-  Rastreabilidade.
-- **Exemplo:** a OP-261119-01 (acerola, diferença de 10%) marca
-  "Verificar" com 3%; com a tolerância em 10%, passa a OK, como se tivesse
-  sido conferida.
-- **Onde:** `resumirOP`/`balancoMassa`/`statusBranqueamento` em
-  `src/lib/producao/op.ts`, chamados com `obterConfiguracaoProducao` em
-  `ordemProducao.ts`, `rastreabilidade.ts` e no detalhe da OP.
-- **Impacto:** o registro de controle de qualidade de uma OP pode mudar
-  depois do fato; a única pista é a Auditoria da configuração.
-- **Caminhos:** gravar na OP, ao encerrar, a tolerância e os mínimos usados
-  (ou o próprio status) e calcular as OPs encerradas com eles.
-- **Ao corrigir:** passo "Mudou algum número?" do roteiro
-  `alertas-controles` (`src/ajuda/configuracao-producao/index.tsx`) e a
-  seção 8.5 do manual.
 
 ### 53. Filtro de datas da Auditoria contava o dia em UTC
 
@@ -1114,6 +628,16 @@ Mesma numeração das seções acima.
   roteiro `quem-alterou` e o passo "Escolha o formato" de `exportar`
   (`src/ajuda/auditoria/index.tsx`), e a seção 8.4 do manual.
 
+### 67. Não há "Esqueci minha senha"
+
+- **Problema:** quem esquece a senha depende do Administrador (item 43). Se o único Administrador esquecer a
+  dele, ou a pessoa acessar empresas de clientes diferentes (inclusive com vínculo inativo) (a redefinição é recusada), não há saída pela tela.
+- **Onde:** tela de login; o sistema não envia email hoje.
+- **Caminho:** escolher um provedor de email, token de uso único com validade curta (guardar só o hash),
+  tela de nova senha que reaproveita `trocarPropriaSenha` sem a senha atual, resposta igual para email existente
+  ou não, e limite de pedidos. Registrar na auditoria.
+- **Impacto:** operação (sem acesso até alguém mexer no banco) nos casos acima.
+
 ## Gestão — lacunas achadas ao escrever a ajuda contextual
 
 Numeração continua a das seções anteriores.
@@ -1149,6 +673,8 @@ Numeração continua a das seções anteriores.
 - **Correção:** `dashboard-executivo/formatos.ts` (eixo "38 mil", dica
   "R$ 38.000,00", faixas "1–30 dias" … "Mais de 90 dias", percentual
   "19,0%"); título do aging diz "vencidas, por dias de atraso".
+
+## Interface — formulários
 
 ## Ajuda contextual (spec 2026-11-19-ajuda-contextual)
 

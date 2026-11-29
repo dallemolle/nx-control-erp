@@ -26,10 +26,11 @@ describe("roteiros de Orçamento", () => {
     for (const { realizado, projetado } of [c.novembro, c.novembroFiscal]) {
       const orcado = c.orcadoPorMes[MES - 1];
       const real = montarLinhaComparativo(c.chave, c.nome, c.tipo, 2026, MES, orcado, realizado, projetado);
-      const { variacaoAbsolutaRealizado, variacaoPercentualRealizado, alerta } = real;
+      const { previsto, variacaoAbsoluta, variacaoPercentual, alerta } = real;
       expect(compararLinha(c.tipo, orcado, realizado, projetado)).toEqual({
-        variacaoAbsolutaRealizado,
-        variacaoPercentualRealizado,
+        previsto,
+        variacaoAbsoluta,
+        variacaoPercentual,
         alerta,
       });
     }
@@ -38,14 +39,18 @@ describe("roteiros de Orçamento", () => {
   test("os números citados nos roteiros batem com a réplica", () => {
     const todos = html();
     const insumos = linhaDoComparativo(todos, "Insumos Agrícolas");
-    expect(insumos).toContain(formatarMoeda(-700));
+    expect(insumos).toContain(formatarMoeda(1800));
+    expect(insumos).toContain(formatarMoeda(300));
+    expect(insumos).toContain("20,0%");
+    expect(insumos).not.toContain(formatarMoeda(-700));
     expect(insumos).toContain("Estouro");
     const maoDeObra = linhaDoComparativo(todos, "Mão de obra temporária");
     expect(maoDeObra).toContain("Estouro");
     expect(maoDeObra).toContain("—");
     const venda = linhaDoComparativo(todos, "Venda de produtos");
-    expect(venda).toContain(formatarMoeda(3500));
-    expect(venda).toContain("17.5%");
+    expect(venda).toContain(formatarMoeda(27500));
+    expect(venda).toContain(formatarMoeda(7500));
+    expect(venda).toContain("37,5%");
     expect(venda).not.toContain("Estouro");
 
     const fiscal = html({ "painel.classificacao": "Fiscal" });
@@ -53,8 +58,31 @@ describe("roteiros de Orçamento", () => {
     expect(linhaDoComparativo(fiscal, "Mão de obra temporária")).not.toContain("Estouro");
   });
 
+  test("o grupo Despesas bancárias soma a filha e mostra o Direto em", () => {
+    const markup = html();
+    const inicio = markup.indexOf('data-alvo="comp.linha.bancarias"');
+    const pai = markup.slice(inicio, markup.indexOf("</tr>", inicio));
+    expect(pai).toContain(formatarMoeda(80));
+    expect(pai).toContain(formatarMoeda(58.4));
+    const direto = linhaDoComparativo(markup, "Direto em Despesas bancárias");
+    expect(direto).toContain(formatarMoeda(45.9));
+    expect(linhaDoComparativo(markup, "Taxas de cartão")).toContain(formatarMoeda(12.5));
+  });
+
+  test("a grade mostra os meses, os blocos Despesas e Receitas e o Salvo", () => {
+    const antes = html();
+    expect(antes).toContain(">Jan<");
+    expect(antes).toContain(">Nov<");
+    expect(antes).toContain(">Despesas<");
+    expect(antes).toContain(">Receitas<");
+    expect(antes).toContain("1.500,00");
+    expect(antes).not.toContain(">Salvo<");
+    expect(html({ "grade.insumos.salvar": "salvo" })).toContain(">Salvo<");
+    expect(JSON.stringify(roteiros)).not.toMatch(/não mostra o nome dos meses|Cuidado com o ponto de milhar/);
+  });
+
   test("orçar novembro de Insumos em 2000 tira o estouro", () => {
-    const insumos = linhaDoComparativo(html({ "grade.insumos.mes-11": "2000" }), "Insumos Agrícolas");
+    const insumos = linhaDoComparativo(html({ "grade.insumos.mes-11": "2.000" }), "Insumos Agrícolas");
     expect(insumos).toContain(formatarMoeda(2000));
     expect(insumos).not.toContain("Estouro");
   });

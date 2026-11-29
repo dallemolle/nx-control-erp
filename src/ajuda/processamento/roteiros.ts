@@ -280,8 +280,9 @@ export const ROTEIROS: readonly Roteiro[] = [
         instrucao: "Clique em “Salvar processo”",
         explicacao: "Grava todos os campos da aba de uma vez e mostra “Salvo.”.",
         dica:
-          "Salve antes de trocar de aba: os números digitados e não salvos se perdem, sem aviso, quando você muda de " +
-          "aba ou sai da tela.",
+          "Salve antes de trocar de aba: enquanto houver números não salvos, aparece “Alterações não salvas” e o " +
+          "sistema pede confirmação antes de mudar de aba ou sair da tela (o voltar do navegador não avisa). O " +
+          "“Encerrar OP” também avisa, porque o encerramento usa só o que foi salvo.",
         preenche: { "op.processo": "salvo" },
       },
       {
@@ -450,7 +451,8 @@ export const ROTEIROS: readonly Roteiro[] = [
         instrucao: "Quando não dá mais para reabrir nem cancelar",
         explicacao:
           "Depois que algum lote de polpa da OP teve venda, ajuste ou transferência, mesmo que desfeitos depois, os " +
-          "dois botões ficam desabilitados e a tela diz qual lote impediu.",
+          "dois botões ficam desabilitados e a tela diz qual lote impediu. A exceção é o ajuste estornado: ele e o " +
+          "estorno não contam.",
         dica: "Nesse caso, corrija o estoque com um ajuste na tela de Ajustes de estoque.",
         preenche: { "op.status": "Encerrada", "op.bloqueado": "sim" },
       },

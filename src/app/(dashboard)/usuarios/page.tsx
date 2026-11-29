@@ -1,24 +1,30 @@
 import { BotaoAjuda } from "@/components/ajuda/botao-ajuda";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireSessaoAtiva } from "@/server/auth/sessao";
 import { requirePermission } from "@/server/auth/permissions";
 import { listarUsuariosDaEmpresa } from "@/server/services/usuario";
+import { motivosParaNaoRedefinir } from "@/server/services/senha";
 import { ROTULOS_PERFIL } from "@/lib/schemas/usuario";
 import { listarAcessosFiliaisDoUsuario } from "@/server/services/usuarioEmpresaFilial";
 import { NovoUsuarioDialog } from "./novo-usuario-dialog";
 import { PerfilForm } from "./perfil-form";
 import { AcessoFilialForm } from "./acesso-filial-form";
 import { ChavesApiDialog } from "./chaves-api-dialog";
+import { RedefinirSenhaDialog } from "./redefinir-senha-dialog";
 import { alternarAtivoUsuarioAction } from "./actions";
+import { BotaoAlternarAtivo } from "../_shared/botao-alternar-ativo";
 
 export default async function UsuariosPage() {
   const sessao = await requireSessaoAtiva();
   requirePermission(sessao.perfil, "usuario:gerenciar");
 
   const vinculos = await listarUsuariosDaEmpresa(sessao.empresaId);
+  const motivosSemRedefinicao = await motivosParaNaoRedefinir(
+    sessao,
+    vinculos.map((vinculo) => vinculo.usuarioId),
+  );
   const acessosPorUsuario = await Promise.all(
     vinculos.map(async (vinculo) => ({
       usuarioId: vinculo.usuarioId,
@@ -53,7 +59,7 @@ export default async function UsuariosPage() {
         </TableHeader>
         <TableBody>
           {vinculos.map((vinculo) => {
-            // A própria linha não tem perfil nem desativar: o serviço recusa os dois, para ninguém se trancar fora.
+            // A própria linha não tem perfil, desativar nem redefinir senha (essa vai por Minha conta).
             const eVoce = vinculo.usuarioId === sessao.usuarioId;
             return (
               <TableRow key={vinculo.id}>
@@ -78,13 +84,19 @@ export default async function UsuariosPage() {
                   <div className="flex justify-end gap-2">
                     <ChavesApiDialog usuarioId={vinculo.usuarioId} />
                     {eVoce ? null : (
-                      <form action={alternarAtivoUsuarioAction}>
-                        <input type="hidden" name="usuarioId" value={vinculo.usuarioId} />
-                        <input type="hidden" name="ativo" value={(!vinculo.ativo).toString()} />
-                        <Button type="submit" variant="outline" size="sm">
-                          {vinculo.ativo ? "Desativar" : "Reativar"}
-                        </Button>
-                      </form>
+                      <>
+                        <RedefinirSenhaDialog
+                          usuarioId={vinculo.usuarioId}
+                          nome={vinculo.usuario.nome}
+                          motivoBloqueio={motivosSemRedefinicao[vinculo.usuarioId] ?? null}
+                        />
+                        <BotaoAlternarAtivo
+                          id={vinculo.usuarioId}
+                          ativo={vinculo.ativo}
+                          action={alternarAtivoUsuarioAction}
+                          rotuloInativar="Desativar"
+                        />
+                      </>
                     )}
                   </div>
                 </TableCell>

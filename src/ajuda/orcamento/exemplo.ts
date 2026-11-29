@@ -11,6 +11,8 @@ export type CategoriaExemplo = {
   chave: string;
   nome: string;
   tipo: TipoCategoria;
+  /** Chave da categoria pai, se houver. */
+  pai?: string;
   /** Orçado de janeiro (índice 0) a dezembro (índice 11). */
   orcadoPorMes: readonly number[];
   /** Realizado e projetado de novembro, na visão Todos e na visão Fiscal. */
@@ -32,6 +34,15 @@ export const CATEGORIAS: readonly CategoriaExemplo[] = [
     orcadoPorMes: todoMes(50),
     novembro: { realizado: 45.9, projetado: 0 },
     novembroFiscal: { realizado: 45.9, projetado: 0 },
+  },
+  {
+    chave: "taxas",
+    nome: "Taxas de cartão",
+    tipo: "DESPESA",
+    pai: "bancarias",
+    orcadoPorMes: todoMes(30),
+    novembro: { realizado: 12.5, projetado: 0 },
+    novembroFiscal: { realizado: 12.5, projetado: 0 },
   },
   {
     chave: "energia",
@@ -68,16 +79,20 @@ export const CATEGORIAS: readonly CategoriaExemplo[] = [
 ];
 
 export type LinhaComparativo = {
-  variacaoAbsolutaRealizado: number;
-  variacaoPercentualRealizado: number | null;
+  previsto: number;
+  variacaoAbsoluta: number;
+  variacaoPercentual: number | null;
   alerta: boolean;
 };
 
+/** Réplica de `montarLinhaComparativo`: a variação é sobre o previsto (realizado + projetado). */
 export function compararLinha(tipo: TipoCategoria, orcado: number, realizado: number, projetado: number): LinhaComparativo {
-  const variacaoAbsolutaRealizado = realizado - orcado;
+  const previsto = (Math.round(realizado * 100) + Math.round(projetado * 100)) / 100;
+  const variacaoAbsoluta = (Math.round(previsto * 100) - Math.round(orcado * 100)) / 100;
   return {
-    variacaoAbsolutaRealizado,
-    variacaoPercentualRealizado: orcado === 0 ? null : variacaoAbsolutaRealizado / orcado,
-    alerta: tipo === "DESPESA" && realizado + projetado > orcado,
+    previsto,
+    variacaoAbsoluta,
+    variacaoPercentual: orcado === 0 ? null : variacaoAbsoluta / orcado,
+    alerta: tipo === "DESPESA" && variacaoAbsoluta > 0,
   };
 }

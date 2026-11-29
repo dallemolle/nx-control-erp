@@ -10,27 +10,35 @@ import {
   buscarRealizadoPorCategoria,
   buscarProjetadoPorCategoria,
   listarComparativoOrcamento,
+  comparativoEmArvore,
 } from "./orcamento";
 
 describe("montarLinhaComparativo", () => {
-  test("variação absoluta é realizado menos orçado, positiva quando realizado excede", () => {
+  test("previsto é realizado + projetado, e a variação é previsto menos orçado", () => {
     const linha = montarLinhaComparativo("cat-1", "Aluguel", "DESPESA", 2026, 3, 1000, 1200, 0);
-    expect(linha.variacaoAbsolutaRealizado).toBe(200);
+    expect(linha.previsto).toBe(1200);
+    expect(linha.variacaoAbsoluta).toBe(200);
   });
 
-  test("variação absoluta é negativa quando realizado fica abaixo do orçado", () => {
+  test("variação absoluta é negativa quando o previsto fica abaixo do orçado", () => {
     const linha = montarLinhaComparativo("cat-1", "Aluguel", "DESPESA", 2026, 3, 1000, 700, 0);
-    expect(linha.variacaoAbsolutaRealizado).toBe(-300);
+    expect(linha.variacaoAbsoluta).toBe(-300);
   });
 
   test("variação percentual é null quando orçado é zero", () => {
     const linha = montarLinhaComparativo("cat-1", "Aluguel", "DESPESA", 2026, 3, 0, 500, 0);
-    expect(linha.variacaoPercentualRealizado).toBeNull();
+    expect(linha.variacaoPercentual).toBeNull();
   });
 
   test("variação percentual calculada corretamente quando orçado não é zero", () => {
     const linha = montarLinhaComparativo("cat-1", "Aluguel", "DESPESA", 2026, 3, 1000, 1200, 0);
-    expect(linha.variacaoPercentualRealizado).toBeCloseTo(0.2, 6);
+    expect(linha.variacaoPercentual).toBeCloseTo(0.2, 6);
+  });
+
+  test("o exemplo do backlog: número e selo dizem a mesma coisa (previsto passou do orçado)", () => {
+    const linha = montarLinhaComparativo("cat-1", "Insumos Agrícolas", "DESPESA", 2026, 11, 1500, 800, 1000);
+    expect(linha).toMatchObject({ previsto: 1800, variacaoAbsoluta: 300, alerta: true });
+    expect(linha.variacaoPercentual).toBeCloseTo(0.2, 6);
   });
 
   test("alerta true para DESPESA quando realizado + projetado excede o orçado", () => {
@@ -116,6 +124,49 @@ describe("salvarValorOrcamento / buscarRealizadoPorCategoria / buscarProjetadoPo
 
     const totais = await buscarRealizadoPorCategoria(fixture.filialId, 2026, 4);
     expect(totais.get(fixture.categoriaFinanceiraId)).toBe(250);
+  });
+
+  test("devolução (entrada numa categoria de despesa) abate o realizado em vez de somar", async () => {
+    const base = {
+      filialId: fixture.filialId,
+      contaBancariaId: fixture.contaBancariaId,
+      origem: "MANUAL" as const,
+      usuarioId: fixture.usuarioId,
+      conciliado: true,
+      categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+    };
+    await prisma.lancamentoBancario.createMany({
+      data: [
+        { ...base, data: new Date("2026-06-10T00:00:00Z"), tipo: "SAIDA", valor: 1000, descricao: "Compra de adubo" },
+        { ...base, data: new Date("2026-06-20T00:00:00Z"), tipo: "ENTRADA", valor: 200, descricao: "Devolução de adubo" },
+      ],
+    });
+
+    const totais = await buscarRealizadoPorCategoria(fixture.filialId, 2026, 6);
+    expect(totais.get(fixture.categoriaFinanceiraId)).toBe(800);
+  });
+
+  test("título a receber numa categoria de despesa (reembolso) abate o projetado", async () => {
+    const titulo = (tipo: "PAGAR" | "RECEBER", valor: number) =>
+      criarTitulo(fixture.sessao, tipo, {
+        contraparteId: tipo === "PAGAR" ? fixture.fornecedorId : fixture.clienteId,
+        documento: `ORC-SINAL-${tipo}-${Date.now()}`,
+        dataEmissao: new Date(),
+        dataCompetencia: new Date(),
+        categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+        centroCustoId: "",
+        centroLucroId: "",
+        safraId: "",
+        projetoId: "",
+        contaBancariaId: fixture.contaBancariaId,
+        formaPagamento: "",
+        parcelas: [{ numero: 1, dataVencimento: new Date("2026-07-15T00:00:00Z"), valorOriginal: valor }],
+      });
+    await titulo("PAGAR", 600);
+    await titulo("RECEBER", 150);
+
+    const totais = await buscarProjetadoPorCategoria(fixture.filialId, 2026, 7);
+    expect(totais.get(fixture.categoriaFinanceiraId)).toBe(450);
   });
 
   test("buscarRealizadoPorCategoria usa o fallback via baixa quando o lançamento não tem categoria direta (dado histórico)", async () => {
@@ -289,5 +340,43 @@ describe("salvarValoresOrcamentoDoAno (integração)", () => {
     });
     expect(salvos.map((o) => Number(o.valor))).toEqual(Array(12).fill(100));
     expect(await contarAuditoriaDeOrcamento()).toBe(auditoriaAntes);
+  });
+});
+
+describe("comparativoEmArvore", () => {
+  const linha = (id: string, parentId: string | null, orcado: number, realizado: number, projetado = 0) => ({
+    ...montarLinhaComparativo(id, id, "DESPESA", 2026, 11, orcado, realizado, projetado),
+    parentId,
+  });
+
+  test("o pai soma as filhas e o Estouro do pai sai do total", () => {
+    const itens = comparativoEmArvore([
+      linha("Despesas bancárias", null, 50, 45.9),
+      linha("Taxas de cartão", "Despesas bancárias", 30, 12.5),
+    ]);
+    expect(itens.map((i) => [i.chave, i.categoriaNome, i.nivel, i.orcado, i.previsto, i.alerta])).toEqual([
+      ["Despesas bancárias", "Despesas bancárias", 1, 80, 58.4, false],
+      ["Despesas bancárias:direto", "Direto em Despesas bancárias", 2, 50, 45.9, false],
+      ["Taxas de cartão", "Taxas de cartão", 2, 30, 12.5, false],
+    ]);
+    expect(itens[1].direto).toBe(true);
+    expect(itens.map((i) => i.parentId)).toEqual([null, "Despesas bancárias", "Despesas bancárias"]);
+    expect(itens[0].temFilhos).toBe(true);
+  });
+
+  test("uma filha estoura com o grupo dentro do orçado, e o grupo estoura sem filha estourar", () => {
+    const filhaEstoura = comparativoEmArvore([linha("G", null, 100, 0), linha("F", "G", 10, 20)]);
+    expect(filhaEstoura.find((i) => i.chave === "G")!.alerta).toBe(false);
+    expect(filhaEstoura.find((i) => i.chave === "F")!.alerta).toBe(true);
+
+    const grupoEstoura = comparativoEmArvore([linha("G", null, 0, 0), linha("F1", "G", 10, 10), linha("F2", "G", 0, 5)]);
+    expect(grupoEstoura.find((i) => i.chave === "G")!.alerta).toBe(true);
+    expect(grupoEstoura.find((i) => i.chave === "F1")!.alerta).toBe(false);
+  });
+
+  test("Receita dentro de Despesa fica no topo", () => {
+    const receita = { ...montarLinhaComparativo("R", "R", "RECEITA", 2026, 11, 0, 10, 0), parentId: "D" };
+    const itens = comparativoEmArvore([linha("D", null, 0, 0), receita]);
+    expect(itens.map((i) => [i.chave, i.nivel])).toEqual([["D", 1], ["R", 1]]);
   });
 });

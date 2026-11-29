@@ -1,10 +1,13 @@
 "use client";
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChevronDown } from "lucide-react";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alvo, BotaoSimulado, SelectSimulado } from "@/components/ajuda/campos-simulados";
 import type { PropsCena } from "@/ajuda/tipos";
 import { formatarMoeda } from "@/lib/formatacao";
-import { linhasDoExemplo, saldoDaLinha } from "./exemplo";
+import { fluxoEmArvore } from "@/lib/fluxoPorDimensao";
+import { recuoDoNivel } from "@/lib/recuoDoNivel";
+import { linhasDoExemplo, resultadoDoMes, totalDoFluxo } from "./exemplo";
 
 // Espelho de src/app/(dashboard)/controladoria/fluxo-por-dimensao/*. Mudou um rótulo ou coluna lá? Ajuste aqui também.
 
@@ -23,6 +26,16 @@ export function CenaPainel({ valores }: PropsCena) {
   const dimensao = valores["painel.dimensao"] || "Centro de custo";
   const filtro = valores["painel.classificacao"];
   const linhas = linhasDoExemplo(dimensao, filtro);
+  const total = totalDoFluxo(linhas);
+  // Como a tela: o pai mostra o próprio valor mais o dos filhos, e ganha a linha "Direto em ...".
+  const itens = fluxoEmArvore(
+    linhas.map((l) => ({
+      ...l,
+      dimensaoId: l.chave === "nao-classificado" ? null : l.chave,
+      dimensaoNome: l.nome,
+      parentId: l.pai ?? null,
+    })),
+  );
 
   return (
     <div className="space-y-8">
@@ -55,6 +68,14 @@ export function CenaPainel({ valores }: PropsCena) {
         </Alvo>
       </div>
 
+      {filtro ? (
+        <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" role="note">
+          Visão filtrada: mostra apenas o movimento classificado como{" "}
+          <span className="font-medium text-foreground">{filtro}</span>. O que tem a outra classificação fica de
+          fora, então o total não bate com o Fluxo de caixa na visão &quot;Todos&quot;.
+        </p>
+      ) : null}
+
       <Alvo nome="painel.tabela">
         <Table>
           <TableHeader>
@@ -69,28 +90,39 @@ export function CenaPainel({ valores }: PropsCena) {
               </TableHead>
               <TableHead>Saídas projetadas</TableHead>
               <TableHead>
-                <CabecalhoComAlvo alvo="cab.saldo">Saldo</CabecalhoComAlvo>
+                <CabecalhoComAlvo alvo="cab.saldo">Resultado do mês</CabecalhoComAlvo>
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {linhas.map((linha) => {
-              const saldo = saldoDaLinha(linha);
+            {itens.map((item) => {
+              const saldo = resultadoDoMes(item.valores);
+              const nome =
+                LINHAS_COM_ALVO.has(item.chave) && !item.direto ? (
+                  <Alvo nome={`linha.${item.chave}`} className="inline-block px-1">
+                    {item.nome}
+                  </Alvo>
+                ) : (
+                  item.nome
+                );
               return (
-                <TableRow key={linha.chave}>
-                  <TableCell className="font-medium">
-                    {LINHAS_COM_ALVO.has(linha.chave) ? (
-                      <Alvo nome={`linha.${linha.chave}`} className="inline-block px-1">
-                        {linha.nome}
-                      </Alvo>
-                    ) : (
-                      linha.nome
-                    )}
+                <TableRow key={item.chave}>
+                  <TableCell
+                    className={item.direto ? "text-muted-foreground" : item.temFilhos ? "font-semibold" : "font-medium"}
+                  >
+                    <div className="flex items-center gap-1" style={recuoDoNivel(item.nivel)}>
+                      {item.temFilhos ? (
+                        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+                      ) : (
+                        <span className="inline-block w-5" aria-hidden />
+                      )}
+                      {nome}
+                    </div>
                   </TableCell>
-                  <TableCell>{formatarMoeda(linha.entradasRealizadas)}</TableCell>
-                  <TableCell>{formatarMoeda(linha.saidasRealizadas)}</TableCell>
-                  <TableCell>{formatarMoeda(linha.entradasProjetadas)}</TableCell>
-                  <TableCell>{formatarMoeda(linha.saidasProjetadas)}</TableCell>
+                  <TableCell>{formatarMoeda(item.valores.entradasRealizadas)}</TableCell>
+                  <TableCell>{formatarMoeda(item.valores.saidasRealizadas)}</TableCell>
+                  <TableCell>{formatarMoeda(item.valores.entradasProjetadas)}</TableCell>
+                  <TableCell>{formatarMoeda(item.valores.saidasProjetadas)}</TableCell>
                   <TableCell className={saldo < 0 ? "font-medium text-destructive" : undefined}>
                     {formatarMoeda(saldo)}
                   </TableCell>
@@ -98,6 +130,18 @@ export function CenaPainel({ valores }: PropsCena) {
               );
             })}
           </TableBody>
+          <TableFooter>
+            <TableRow className="font-semibold">
+              <TableCell>Total</TableCell>
+              <TableCell>{formatarMoeda(total.entradasRealizadas)}</TableCell>
+              <TableCell>{formatarMoeda(total.saidasRealizadas)}</TableCell>
+              <TableCell>{formatarMoeda(total.entradasProjetadas)}</TableCell>
+              <TableCell>{formatarMoeda(total.saidasProjetadas)}</TableCell>
+              <TableCell className={total.resultado < 0 ? "text-destructive" : undefined}>
+                {formatarMoeda(total.resultado)}
+              </TableCell>
+            </TableRow>
+          </TableFooter>
         </Table>
       </Alvo>
     </div>
