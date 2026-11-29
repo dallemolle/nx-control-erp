@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.1.47](https://github.com/dallemolle/nx-control-erp/compare/nx-control-erp-v0.1.46...nx-control-erp-v0.1.47) (2026-11-29)
+
+
+### Novidades
+
+* Administrador redefine a senha em Usuários (item 43) ([3a15d50](https://github.com/dallemolle/nx-control-erp/commit/3a15d50753f776b608d4c59fe4e0ae7f2a010b7a))
+* **ajustes:** estornar ajuste de estoque lançado errado ([a3242a3](https://github.com/dallemolle/nx-control-erp/commit/a3242a34b30aac14b92d184b0219b9051545ad01))
+* bloco de administração (itens 48, 49 e 66 do backlog) ([44422e9](https://github.com/dallemolle/nx-control-erp/commit/44422e99d3282fd351f2a12e6d44ae9e90e89621))
+* **fluxo-por-dimensao:** centros de custo em árvore, com total do pai ([b11373e](https://github.com/dallemolle/nx-control-erp/commit/b11373ee48caf04dfd22eb76c7f403de2370e47e))
+* Minha conta com troca da própria senha (item 43) ([d9a819f](https://github.com/dallemolle/nx-control-erp/commit/d9a819fc255cd09f4fb58413c6a2a99e8ed7e5a3))
+* **orcamento:** comparativo e grade em árvore, com linhas recolhíveis ([92c7be8](https://github.com/dallemolle/nx-control-erp/commit/92c7be8182ae7168f0c3c6e82e72c328ba7dd5b9))
+* **orcamento:** comparativo em árvore de categorias ([587d9d8](https://github.com/dallemolle/nx-control-erp/commit/587d9d8b8e3ee64ce41baa3d4267110c3f77c8c9))
+* **relatorios:** árvore de linhas com total do pai e Direto em ([f7387d6](https://github.com/dallemolle/nx-control-erp/commit/f7387d63faa7b5cc4ef782485173fe6b3bd6bd9d))
+* senha temporária e validade do token pela troca de senha (item 43) ([4ad98b9](https://github.com/dallemolle/nx-control-erp/commit/4ad98b9d0e0c169a311ff70a7067ea5fb4c76a63))
+* serviço de troca e redefinição de senha (item 43) ([89e7549](https://github.com/dallemolle/nx-control-erp/commit/89e754988528936ca94b74b1d07ba6fa2c6a14b7))
+* **titulos:** dados bancários da contraparte no título e na baixa ([f3e2a01](https://github.com/dallemolle/nx-control-erp/commit/f3e2a01fd1436a60eb6bdffb66b9c48160ab8368))
+* troca de senha derruba as outras sessões e prende na troca obrigatória (item 43) ([ebe125d](https://github.com/dallemolle/nx-control-erp/commit/ebe125d16c7fa7c0920cdf29738a5c14390e3674))
+* usuário novo troca a senha inicial no primeiro acesso (item 43) ([2949064](https://github.com/dallemolle/nx-control-erp/commit/29490648f762b595ee15af4cbc393ec2c3e180fa))
+
+
+### Correções
+
+* **ajuda:** exemplo do Fluxo usa a Câmara fria da Fábrica de polpa ([8dd7ac4](https://github.com/dallemolle/nx-control-erp/commit/8dd7ac412cd92eea90b19330931cc415a2a5b469))
+* ajustes da revisão final da hierarquia nos relatórios ([f4a86c5](https://github.com/dallemolle/nx-control-erp/commit/f4a86c55308cbc4fe34be49c14443187cba3e849))
+* **categorias:** categoria pai precisa ser do mesmo tipo ([a86df3b](https://github.com/dallemolle/nx-control-erp/commit/a86df3b593133e03419c65888c4bd026040d89a1))
+* **contas-bancarias:** conta inativa não some do passado nem recebe título ([53807c3](https://github.com/dallemolle/nx-control-erp/commit/53807c312ed0d3354a3b4bc6f8a2afdad89b2cff))
+* **entregas:** entrega entregue pode ser corrigida ou desfeita ([220c183](https://github.com/dallemolle/nx-control-erp/commit/220c183ff4e003744f549704a3b5b1d3fb2532cc))
+* erro do servidor não apaga o que foi digitado no formulário (item 65) ([5850524](https://github.com/dallemolle/nx-control-erp/commit/58505247aecbd930b661051e9a5c0ece63d6b31e))
+* **estoque:** data de referência mostra o saldo daquele dia ([9fe9dd6](https://github.com/dallemolle/nx-control-erp/commit/9fe9dd608e694d920f06bc1ba9f288315cb9ac7b))
+* **fiscal-gerencial:** link da pendência abre o próprio título ([b07aa7e](https://github.com/dallemolle/nx-control-erp/commit/b07aa7ecee9b2e81e5dc724f5c2580ecef2ca7af))
+* **fluxo-por-dimensao:** linha Total, "Resultado do mês" e aviso de visão filtrada ([e12e761](https://github.com/dallemolle/nx-control-erp/commit/e12e7619f0465da2c3353d306a5b71fecdca9b2a))
+* inativar sem esconder lotes nem a configuração (itens 39 e 51 do backlog) ([97e0eef](https://github.com/dallemolle/nx-control-erp/commit/97e0eef6aa78e541db9cbccb724c86b832f5dbe0))
+* OP encerrada guarda os limites da produção (item 52) ([3754ef1](https://github.com/dallemolle/nx-control-erp/commit/3754ef185bb81d9d712c4417465ea483a0fd6e78))
+* **orcamento:** grade com meses, valor brasileiro e "Salvo" ([38f695c](https://github.com/dallemolle/nx-control-erp/commit/38f695c650590464606d3c8a5e528a4d4ea19ff8))
+* **orcamento:** realizado e projetado com sinal conforme o tipo da categoria ([968c471](https://github.com/dallemolle/nx-control-erp/commit/968c471bc5892b28aec837bef10a4831b84f3776))
+* **orcamento:** variação sobre o previsto, a mesma base do Estouro ([419dee4](https://github.com/dallemolle/nx-control-erp/commit/419dee4f33c31708cfb652953ed1bcfa2157e15f))
+* **pedidos:** lista de lotes diz qual vencido está liberado ([c0365a2](https://github.com/dallemolle/nx-control-erp/commit/c0365a227fe66179fd06de8b5f8c4ea3ea9f66a7))
+* **processamento:** aba Processo avisa antes de perder o digitado ([c00d5a5](https://github.com/dallemolle/nx-control-erp/commit/c00d5a594b81991fc9e04f32fb5621d2784b5701))
+* **recepcao:** romaneio corrigido chega à conta a pagar ([2744d7a](https://github.com/dallemolle/nx-control-erp/commit/2744d7a222f57b471f23eeaf673af213bc77072d))
+* safra encerrada fora da recepção e nome repetido com mensagem (item 38) ([5b092d4](https://github.com/dallemolle/nx-control-erp/commit/5b092d4c813e62b4f509c4b41d5b6ab99127d8b2))
+* **titulos:** categoria, centros, safra e projeto inativos fora do lançamento novo ([d704eef](https://github.com/dallemolle/nx-control-erp/commit/d704eeff266bc070c7c7970e86d36766b96c61c1))
+* **titulos:** cliente e fornecedor inativos fora do título novo ([2ae6ae4](https://github.com/dallemolle/nx-control-erp/commit/2ae6ae4b758e4ad69df159d7b8aef834b1644a9b))
+* troca da própria senha não derruba a pessoa para o login (item 43) ([c8ec326](https://github.com/dallemolle/nx-control-erp/commit/c8ec326ddf708393790ec574a8dbf80ccb008da3))
+* vínculo inativo também impede a redefinição de senha (item 43) ([8f2329f](https://github.com/dallemolle/nx-control-erp/commit/8f2329fee52c9f2964d80ab2d9eff8bbd5af1979))
+
 ## [0.1.46](https://github.com/dallemolle/nx-control-erp/compare/nx-control-erp-v0.1.45...nx-control-erp-v0.1.46) (2026-11-27)
 
 
