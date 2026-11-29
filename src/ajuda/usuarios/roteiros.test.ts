@@ -6,7 +6,8 @@ import { PERFIS, criarUsuarioSchema } from "@/lib/schemas/usuario";
 import { OPCOES_VALIDADE_CHAVE } from "@/lib/validadeChaveApi";
 import { podeExecutar } from "@/server/auth/permissions";
 import { usuariosDoRoteiro } from "./cenas";
-import { CHAVE_NOVA, HOJE, JOANA, LUCIA, PERFIS_RESUMO, SENHA_JOANA } from "./exemplo";
+import { ALFABETO_SENHA_TEMPORARIA } from "@/server/auth/senhaTemporaria";
+import { CHAVE_NOVA, HOJE, JOANA, LUCIA, PERFIS_RESUMO, SENHA_JOANA, SENHA_TEMPORARIA_MARIA } from "./exemplo";
 import { ajudaUsuarios } from "./index";
 
 const { roteiros, cenas } = ajudaUsuarios;
@@ -14,8 +15,14 @@ const roteiroDe = (id: string) => roteiros.find((r) => r.id === id)!;
 const fim = (id: string) => valoresAte(roteiroDe(id), roteiroDe(id).passos.length - 1);
 
 describe("roteiros de Usuários", () => {
-  test("são os 4 roteiros, encadeados", () => {
-    expect(roteiros.map((r) => r.id)).toEqual(["cadastrar-usuario", "usuario-existente", "perfil-acesso", "chaves-api"]);
+  test("são os 5 roteiros, encadeados", () => {
+    expect(roteiros.map((r) => r.id)).toEqual([
+      "cadastrar-usuario",
+      "usuario-existente",
+      "perfil-acesso",
+      "chaves-api",
+      "redefinir-senha",
+    ]);
     for (const r of roteiros) {
       expect(r.quandoUsar.trim()).not.toBe("");
       if (r.eDepois.proximoRoteiro) expect(roteiros.some((o) => o.id === r.eDepois.proximoRoteiro)).toBe(true);
@@ -46,6 +53,11 @@ describe("o exemplo bate com o sistema", () => {
     ).toBe(true);
     expect(criarUsuarioSchema.safeParse({ email: LUCIA.email, perfil: LUCIA.perfil }).success).toBe(true);
     expect(SENHA_JOANA.length).toBeGreaterThanOrEqual(8);
+  });
+
+  test("a senha temporária do exemplo tem o formato que o sistema gera", () => {
+    expect(SENHA_TEMPORARIA_MARIA).toHaveLength(12);
+    for (const c of SENHA_TEMPORARIA_MARIA) expect(ALFABETO_SENHA_TEMPORARIA).toContain(c);
   });
 
   test("os roteiros deixam a lista como contam, em ordem de nome", () => {
