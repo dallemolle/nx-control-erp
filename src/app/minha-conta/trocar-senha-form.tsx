@@ -26,11 +26,6 @@ export function TrocarSenhaForm() {
         <Input id="confirmacao" name="confirmacao" type="password" autoComplete="new-password" required />
       </div>
       {state.erro ? <p className="text-sm text-destructive">{state.erro}</p> : null}
-      {state.sucesso ? (
-        <p className="text-sm text-emerald-700 dark:text-emerald-400">
-          Senha alterada. As outras sessões abertas com a senha antiga foram encerradas.
-        </p>
-      ) : null}
       <Button type="submit" className="w-full" disabled={pendente}>
         {pendente ? "Salvando..." : "Trocar senha"}
       </Button>

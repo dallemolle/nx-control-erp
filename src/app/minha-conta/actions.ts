@@ -7,7 +7,7 @@ import { requireUsuarioAutenticado } from "@/server/auth/sessao";
 import { trocarSenhaSchema } from "@/lib/schemas/usuario";
 import { trocarPropriaSenha } from "@/server/services/senha";
 
-export type TrocarSenhaState = { erro?: string; sucesso?: boolean };
+export type TrocarSenhaState = { erro?: string };
 
 export async function trocarSenhaAction(_anterior: TrocarSenhaState, formData: FormData): Promise<TrocarSenhaState> {
   const usuario = await requireUsuarioAutenticado({ permitirTrocaPendente: true });
@@ -37,5 +37,7 @@ export async function trocarSenhaAction(_anterior: TrocarSenhaState, formData: F
   if (resultado.eraObrigatoria) {
     redirect("/selecionar-empresa");
   }
-  return { sucesso: true };
+  // redirect (e não devolver sucesso): a página redesenhada na mesma requisição ainda vê o cookie antigo,
+  // cujo token é anterior à troca, e cairia no login. A nova requisição já usa o cookie novo.
+  redirect("/minha-conta?senha=alterada");
 }
