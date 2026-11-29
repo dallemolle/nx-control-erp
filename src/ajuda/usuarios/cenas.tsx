@@ -1,7 +1,7 @@
 "use client";
 
 // Espelho de src/app/(dashboard)/usuarios/page.tsx, novo-usuario-dialog.tsx, acesso-filial-form.tsx e
-// chaves-api-dialog.tsx. Mudou um rótulo, campo ou coluna lá? Ajuste aqui também.
+// chaves-api-dialog.tsx e redefinir-senha-dialog.tsx. Mudou um rótulo, campo ou coluna lá? Ajuste aqui também.
 
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import {
   LUCIA,
   OUTRA_FILIAL,
   PERFIS_RESUMO,
+  SENHA_TEMPORARIA_MARIA,
   USUARIOS,
   VOCE,
   type UsuarioExemplo,
@@ -126,13 +127,22 @@ export function CenaLista({ valores }: PropsCena) {
                         Chaves de API
                       </BotaoSimulado>
                       {eVoce ? null : (
-                        <BotaoSimulado
-                          alvo={u.chave === "pedro" ? "lista.desativar-pedro" : undefined}
-                          variant="outline"
-                          size="sm"
-                        >
-                          {u.ativo ? "Desativar" : "Reativar"}
-                        </BotaoSimulado>
+                        <>
+                          <BotaoSimulado
+                            alvo={u.chave === "maria" ? "lista.redefinir-maria" : undefined}
+                            variant="outline"
+                            size="sm"
+                          >
+                            Redefinir senha
+                          </BotaoSimulado>
+                          <BotaoSimulado
+                            alvo={u.chave === "pedro" ? "lista.desativar-pedro" : undefined}
+                            variant="outline"
+                            size="sm"
+                          >
+                            {u.ativo ? "Desativar" : "Reativar"}
+                          </BotaoSimulado>
+                        </>
                       )}
                     </div>
                   </TableCell>
@@ -365,5 +375,39 @@ function LinhaChave({
         </BotaoSimulado>
       ) : null}
     </div>
+  );
+}
+
+export function CenaRedefinir({ valores }: PropsCena) {
+  const redefinida = valores["redefinir.senha"] === "sim";
+  return (
+    <JanelaSimulada titulo="Redefinir a senha de Maria Souza" className="max-w-lg">
+      {redefinida ? (
+        <div className="space-y-3 text-sm">
+          <Alvo nome="redefinir.senha" className="space-y-2 rounded-md border border-amber-500 bg-amber-50 p-3 dark:bg-amber-950/30">
+            <p className="font-medium">Senha temporária — copie agora, ela não aparece de novo:</p>
+            <div className="flex gap-2">
+              <CampoSimulado valor={SENHA_TEMPORARIA_MARIA} className="flex-1 font-mono" />
+              <BotaoSimulado alvo="redefinir.copiar" variant="outline">
+                Copiar
+              </BotaoSimulado>
+            </div>
+          </Alvo>
+          <p className="text-muted-foreground">
+            Passe a senha para Maria Souza por um canal seguro. No próximo acesso, o sistema pede uma senha nova.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <p>
+            A senha atual de Maria Souza deixa de valer e as sessões abertas são encerradas. O sistema gera uma senha
+            temporária, que Maria Souza troca no próximo acesso.
+          </p>
+          <div className="flex justify-end">
+            <BotaoSimulado alvo="redefinir.confirmar">Redefinir senha</BotaoSimulado>
+          </div>
+        </div>
+      )}
+    </JanelaSimulada>
   );
 }

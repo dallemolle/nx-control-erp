@@ -20,12 +20,25 @@ export type SessaoAtiva = {
   podeAlterarFilial: boolean;
 };
 
-export async function requireUsuarioAutenticado() {
+/**
+ * Exige login. Com a troca de senha pendente (usuário novo ou senha redefinida), manda para Minha conta: como as
+ * páginas e as actions passam por aqui (ou por `requireSessaoAtiva`), nada mais abre até a troca.
+ * `permitirTrocaPendente` é só para a própria Minha conta.
+ */
+export async function requireUsuarioAutenticado(opcoes: { permitirTrocaPendente?: boolean } = {}) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/login");
   }
-  return { id: session.user.id, nome: session.user.name ?? session.user.email ?? "" };
+  if (session.user.trocarSenha && !opcoes.permitirTrocaPendente) {
+    redirect("/minha-conta");
+  }
+  return {
+    id: session.user.id,
+    nome: session.user.name ?? session.user.email ?? "",
+    email: session.user.email ?? "",
+    trocarSenha: session.user.trocarSenha,
+  };
 }
 
 export async function requireSessaoAtiva(): Promise<SessaoAtiva> {

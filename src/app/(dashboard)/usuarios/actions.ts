@@ -6,6 +6,7 @@ import { criarUsuarioSchema, verificarEmailSchema, atualizarPerfilSchema } from 
 import * as usuarioService from "@/server/services/usuario";
 import * as usuarioEmpresaFilialService from "@/server/services/usuarioEmpresaFilial";
 import * as apiKeyService from "@/server/services/apiKey";
+import * as senhaService from "@/server/services/senha";
 import { lerValidadeChave } from "@/lib/validadeChaveApi";
 import type { EstadoAlternarAtivo } from "../_shared/botao-alternar-ativo";
 
@@ -142,4 +143,15 @@ export async function revogarChaveAction(formData: FormData): Promise<void> {
   const sessao = await requireSessaoAtiva();
   const chaveId = String(formData.get("chaveId") ?? "");
   await apiKeyService.revogarChave(sessao, chaveId);
+}
+
+export type RedefinirSenhaResultado = { erro?: string; senhaTemporaria?: string };
+
+export async function redefinirSenhaAction(usuarioId: string): Promise<RedefinirSenhaResultado> {
+  const sessao = await requireSessaoAtiva();
+  try {
+    return await senhaService.redefinirSenha(sessao, usuarioId);
+  } catch (erro) {
+    return { erro: mensagemErro(erro) };
+  }
 }

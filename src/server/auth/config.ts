@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/server/db/client";
 import { verificarSenha } from "./senha";
+import { tokenAnteriorASenha } from "./tokenDaSenha";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -31,6 +32,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.emitidoEm = Math.floor(Date.now() / 1000);
       }
       return token;
     },
@@ -45,7 +47,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } });
-      if (!usuario || !usuario.ativo) {
+      // Senha trocada ou redefinida depois do login: esta sessão (o celular esquecido, a senha que vazou) cai.
+      const emitidoEm = typeof token.emitidoEm === "number" ? token.emitidoEm : undefined;
+      if (!usuario || !usuario.ativo || tokenAnteriorASenha(emitidoEm, usuario.senhaAlteradaEm)) {
         session.user = undefined as unknown as typeof session.user;
         return session;
       }
@@ -53,6 +57,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.id = usuario.id;
       session.user.name = usuario.nome;
       session.user.email = usuario.email;
+      session.user.trocarSenha = usuario.trocarSenha;
       return session;
     },
   },

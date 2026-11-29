@@ -1,7 +1,17 @@
 import { construtorDeRoteiros, type Roteiro } from "@/ajuda/tipos";
 import { ROTULOS_PERFIL } from "@/lib/schemas/usuario";
 import type { ALVOS } from "./alvos";
-import { CHAVE_ANTIGA, CHAVE_NOVA, CNPJ_MATRIZ, JOANA, LUCIA, OUTRA_FILIAL, RITA_NOVO_PERFIL, SENHA_JOANA } from "./exemplo";
+import {
+  CHAVE_ANTIGA,
+  CHAVE_NOVA,
+  CNPJ_MATRIZ,
+  JOANA,
+  LUCIA,
+  OUTRA_FILIAL,
+  RITA_NOVO_PERFIL,
+  SENHA_JOANA,
+  SENHA_TEMPORARIA_MARIA,
+} from "./exemplo";
 
 const roteiro = construtorDeRoteiros<typeof ALVOS>();
 
@@ -46,7 +56,7 @@ export const ROTEIROS: readonly Roteiro[] = [
         alvo: "form.senha",
         instrucao: "Defina a senha inicial",
         explicacao: "Pelo menos 8 caracteres. Passe a senha para a pessoa por um canal seguro.",
-        dica: "Hoje não há como a pessoa trocar a senha depois, nem como redefinir: combine uma senha forte.",
+        dica: "No primeiro acesso, o sistema pede que a Joana defina a senha dela. Depois disso, você não sabe mais a senha em uso.",
         preenche: { "form.senha": SENHA_JOANA },
       },
       {
@@ -319,6 +329,52 @@ export const ROTEIROS: readonly Roteiro[] = [
     eDepois: {
       texto:
         "Se a chave vazar, revogue e gere outra. Desativar o usuário também desliga as chaves dele nesta empresa.",
+      proximoRoteiro: "redefinir-senha",
+    },
+  }),
+  roteiro({
+    id: "redefinir-senha",
+    titulo: "Redefinir a senha de quem esqueceu",
+    quandoUsar: "Quando alguém esqueceu a senha ou a senha vazou e a pessoa não consegue trocá-la sozinha.",
+    quemPode:
+      QUEM_PODE +
+      " E só para quem acessa apenas empresas que você administra; a sua própria senha você troca em Minha conta.",
+    passos: [
+      {
+        cena: "lista",
+        alvo: "lista.redefinir-maria",
+        instrucao: "Na linha da pessoa, clique em “Redefinir senha”",
+        explicacao: "No exemplo, a Maria Souza esqueceu a senha e ligou pedindo ajuda.",
+      },
+      {
+        cena: "redefinir",
+        alvo: "redefinir.confirmar",
+        instrucao: "Confirme em “Redefinir senha”",
+        explicacao:
+          "A senha antiga deixa de valer na hora, e qualquer sessão aberta da Maria (num computador esquecido, por " +
+          "exemplo) é encerrada.",
+      },
+      {
+        cena: "redefinir",
+        alvo: "redefinir.senha",
+        instrucao: "Veja a senha temporária",
+        explicacao: `O sistema gera a senha (${SENHA_TEMPORARIA_MARIA} no exemplo). Ninguém a escolhe, e ela não fica salva em lugar nenhum.`,
+        preenche: { "redefinir.senha": "sim" },
+      },
+      {
+        cena: "redefinir",
+        alvo: "redefinir.copiar",
+        instrucao: "Copie e passe para a pessoa",
+        explicacao:
+          "Use um canal seguro, de preferência falando com a pessoa. Fechou a janela sem copiar? Redefina de novo.",
+      },
+    ],
+    eDepois: {
+      texto:
+        "No próximo acesso, a Maria entra com a senha temporária e o sistema pede uma senha nova antes de qualquer " +
+        "outra tela. A redefinição fica na Auditoria, sem a senha. Se a pessoa também acessa uma empresa que você " +
+        "não administra (como uma contadora que atende outros clientes), o botão explica que ela mesma deve trocar " +
+        "a senha em Minha conta.",
     },
   }),
 ];

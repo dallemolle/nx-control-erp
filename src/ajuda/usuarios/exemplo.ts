@@ -54,6 +54,9 @@ export const JOANA: UsuarioExemplo = {
 };
 export const SENHA_JOANA = "Polpa2026!";
 
+/** A Maria esqueceu a senha: o Administrador redefine. Formato real: 12 caracteres sem 0/O/o, 1/l/I. */
+export const SENHA_TEMPORARIA_MARIA = "Kp7mWx4qRt9z";
+
 /** A contadora: já tem login no sistema por outra empresa. Só ganha o vínculo com esta, para leitura. */
 export const LUCIA: UsuarioExemplo = {
   chave: "lucia",

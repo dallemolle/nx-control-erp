@@ -5,12 +5,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireSessaoAtiva } from "@/server/auth/sessao";
 import { requirePermission } from "@/server/auth/permissions";
 import { listarUsuariosDaEmpresa } from "@/server/services/usuario";
+import { motivosParaNaoRedefinir } from "@/server/services/senha";
 import { ROTULOS_PERFIL } from "@/lib/schemas/usuario";
 import { listarAcessosFiliaisDoUsuario } from "@/server/services/usuarioEmpresaFilial";
 import { NovoUsuarioDialog } from "./novo-usuario-dialog";
 import { PerfilForm } from "./perfil-form";
 import { AcessoFilialForm } from "./acesso-filial-form";
 import { ChavesApiDialog } from "./chaves-api-dialog";
+import { RedefinirSenhaDialog } from "./redefinir-senha-dialog";
 import { alternarAtivoUsuarioAction } from "./actions";
 import { BotaoAlternarAtivo } from "../_shared/botao-alternar-ativo";
 
@@ -19,6 +21,10 @@ export default async function UsuariosPage() {
   requirePermission(sessao.perfil, "usuario:gerenciar");
 
   const vinculos = await listarUsuariosDaEmpresa(sessao.empresaId);
+  const motivosSemRedefinicao = await motivosParaNaoRedefinir(
+    sessao,
+    vinculos.map((vinculo) => vinculo.usuarioId),
+  );
   const acessosPorUsuario = await Promise.all(
     vinculos.map(async (vinculo) => ({
       usuarioId: vinculo.usuarioId,
@@ -53,7 +59,7 @@ export default async function UsuariosPage() {
         </TableHeader>
         <TableBody>
           {vinculos.map((vinculo) => {
-            // A própria linha não tem perfil nem desativar: o serviço recusa os dois, para ninguém se trancar fora.
+            // A própria linha não tem perfil, desativar nem redefinir senha (essa vai por Minha conta).
             const eVoce = vinculo.usuarioId === sessao.usuarioId;
             return (
               <TableRow key={vinculo.id}>
@@ -78,12 +84,19 @@ export default async function UsuariosPage() {
                   <div className="flex justify-end gap-2">
                     <ChavesApiDialog usuarioId={vinculo.usuarioId} />
                     {eVoce ? null : (
-                      <BotaoAlternarAtivo
-                        id={vinculo.usuarioId}
-                        ativo={vinculo.ativo}
-                        action={alternarAtivoUsuarioAction}
-                        rotuloInativar="Desativar"
-                      />
+                      <>
+                        <RedefinirSenhaDialog
+                          usuarioId={vinculo.usuarioId}
+                          nome={vinculo.usuario.nome}
+                          motivoBloqueio={motivosSemRedefinicao[vinculo.usuarioId] ?? null}
+                        />
+                        <BotaoAlternarAtivo
+                          id={vinculo.usuarioId}
+                          ativo={vinculo.ativo}
+                          action={alternarAtivoUsuarioAction}
+                          rotuloInativar="Desativar"
+                        />
+                      </>
                     )}
                   </div>
                 </TableCell>

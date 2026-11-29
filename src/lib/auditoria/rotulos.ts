@@ -42,6 +42,7 @@ export const ROTULOS_ENTIDADE_AUDITORIA: Readonly<Record<string, string>> = {
   SaldoBancarioInformado: "Saldo bancário informado",
   Talhao: "Talhão",
   Titulo: "Título",
+  Usuario: "Login do usuário",
   UsuarioEmpresa: "Usuário",
   UsuarioEmpresaFilial: "Acesso à filial",
 };
@@ -77,6 +78,7 @@ export const ROTULOS_ACAO_AUDITORIA: Readonly<Record<string, string>> = {
   REABRIR: "Reabrir",
   REATIVAR: "Reativar",
   RECLASSIFICAR: "Reclassificar",
+  REDEFINIR_SENHA: "Redefinir senha",
   REJEITAR: "Rejeitar",
   REMOVER: "Remover",
   REMOVER_CONSUMO: "Remover consumo",
@@ -87,6 +89,7 @@ export const ROTULOS_ACAO_AUDITORIA: Readonly<Record<string, string>> = {
   REVOGAR: "Revogar",
   REVOGAR_LIBERACAO: "Revogar liberação",
   TRANSFERIR: "Transferir",
+  TROCAR_SENHA: "Trocar senha",
 };
 
 export function rotuloEntidadeAuditoria(codigo: string): string {
