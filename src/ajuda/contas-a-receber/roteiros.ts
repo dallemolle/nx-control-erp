@@ -214,7 +214,8 @@ export const ROTEIROS: readonly Roteiro[] = [
     titulo: "Dividir entre centros de lucro",
     quandoUsar:
       "Quando uma receita pertence a mais de uma atividade da fazenda e deve ser repartida entre elas. " +
-      "No exemplo, o trator vendido por R$ 45.000,00 era usado metade em Grãos e metade na Pecuária.",
+      "Para mostrar, este roteiro usa o título do exemplo (R$ 45.000,00) como se a receita fosse metade de " +
+      "Grãos e metade da Pecuária. Na venda do trator de verdade, o centro de lucro fica em “Nenhum”.",
     quemPode: QUEM_LANCA,
     passos: [
       {
@@ -222,15 +223,14 @@ export const ROTEIROS: readonly Roteiro[] = [
         alvo: "lista.linhaExemplo",
         instrucao: "Encontre o título e clique em Editar na linha dele",
         explicacao:
-          "O formulário abre com os dados do título. O centro de lucro está em Grãos, com o valor todo.",
-        preenche: { "novo.centroLucro": "Grãos" },
+          "O formulário abre com os dados do título. O centro de lucro está em “Nenhum”.",
       },
       {
         cena: "novoTitulo",
         alvo: "novo.dividir",
         instrucao: "Clique em “Dividir”, ao lado de Centro de lucro",
         explicacao:
-          "O link fica na linha do nome do campo. Sem ele, o título vai inteiro para um valor só. Aqui, a venda de R$ 45.000,00 vai ser dividida entre Grãos e Pecuária.",
+          "O link fica na linha do nome do campo. Sem ele, o título vai inteiro para um valor só. Aqui, a receita de R$ 45.000,00 vai ser dividida entre Grãos e Pecuária.",
         dica: "Safra e projeto têm o mesmo link e funcionam do mesmo jeito.",
       },
       {
@@ -238,7 +238,7 @@ export const ROTEIROS: readonly Roteiro[] = [
         alvo: "novo.rateio",
         instrucao: "Escolha o segundo valor e ajuste os percentuais",
         explicacao:
-          "O campo vira uma linha por valor: o nome, o percentual e, ao lado, quanto dá em reais. Deixe Grãos em 50,00% (R$ 22.500,00) e escolha Pecuária na outra linha, também com 50,00% (R$ 22.500,00). O mesmo valor não pode aparecer em duas linhas.",
+          "O campo vira uma linha por valor: o nome, o percentual e, ao lado, quanto dá em reais. Escolha Grãos na primeira linha e mude o percentual de 100 para 50,00% (R$ 22.500,00); na outra linha, escolha Pecuária, também com 50,00% (R$ 22.500,00). O mesmo valor não pode aparecer em duas linhas.",
         dica: "Precisa de mais um valor? Clique em “+ Adicionar”. Para tirar uma linha, use o X dela.",
         preenche: { "novo.rateio": "dividido" },
       },

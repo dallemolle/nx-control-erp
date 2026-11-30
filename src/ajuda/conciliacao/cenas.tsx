@@ -185,7 +185,7 @@ export function CenaCriar({ valores }: PropsCena) {
         rotulo="Categoria financeira"
         valor={valores["criar.categoria"] ?? "Nenhuma"}
       />
-      <DimensaoSimulada alvo="criar.centroCusto" alvoDividir="criar.dividir" rotulo="Centro de custo" valor="Nenhum" />
+      <DimensaoSimulada alvoDividir="criar.dividir" rotulo="Centro de custo" valor="Nenhum" />
       <DimensaoSimulada rotulo="Centro de lucro" valor="Nenhum" />
       <DimensaoSimulada rotulo="Safra" valor="Nenhuma" />
       <DimensaoSimulada rotulo="Projeto" valor="Nenhum" />

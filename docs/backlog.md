@@ -437,9 +437,9 @@ continua, para cada item ter um número único). Prioridade a definir.
 - **Cuidados:** baixa parcial e juros/desconto precisam seguir a mesma
   proporção; importação de títulos por planilha; exportações; dados
   existentes viram rateio de 100%.
-- **Ao corrigir:** observação do índice da ajuda
-  (`src/ajuda/fluxo-por-dimensao/index.ts`) e os campos de dimensão das cenas
-  de títulos (`src/ajuda/_titulos/`).
+- **Ao corrigir:** feito junto (2026-11-30): observação do índice da ajuda
+  (`src/ajuda/fluxo-por-dimensao/index.ts`) e campos de dimensão das cenas de
+  títulos (`src/ajuda/_titulos/`).
 
 ### 68. Rateio na importação por planilha
 

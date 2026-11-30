@@ -12,6 +12,7 @@ import {
   JanelaSimulada,
   SelectSimulado,
 } from "@/components/ajuda/campos-simulados";
+import { formatarPercentualRateio } from "@/lib/financeiro/rateio";
 import type { PropsCena } from "@/ajuda/tipos";
 import type { ExemploTitulos } from "./exemplo";
 
@@ -180,7 +181,7 @@ function LinhasDoExemplo({ valores, exemplo }: PropsCena & Pick<ComExemplo, "exe
   // Depois de dividir: "Lavoura 50% (R$ 1.500,00) · Pomar 50% (R$ 1.500,00)", como o detalhe real mostra.
   const dividida = valores["lista.rateio"] === "dividido";
   const textoDoRateio = exemplo.rateio.linhas
-    .map((l) => `${l.nome} ${l.percentual.replace(",00", "")}% (${l.valorFormatado})`)
+    .map((l) => `${l.nome} ${formatarPercentualRateio(Number(l.percentual.replace(",", ".")))} (${l.valorFormatado})`)
     .join(" · ");
   // "pendente" (roteiro de pagamento), "aprovada" (parcela 1 paga), "estornada" (volta ao status do exemplo),
   // "rejeitada" (aviso no topo e Dispensar) ou "dispensada" (linha apagada, sem aviso).

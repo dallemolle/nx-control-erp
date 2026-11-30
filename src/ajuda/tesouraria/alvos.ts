@@ -26,7 +26,6 @@ export const ALVOS = {
     "lanc.numero",
     "lanc.categoria",
     "lanc.centroCusto",
-    "lanc.dividir",
     "lanc.salvar",
   ],
   transferencia: ["transf.origem", "transf.destino", "transf.data", "transf.valor", "transf.descricao", "transf.salvar"],

@@ -241,7 +241,7 @@ export const ROTEIROS: readonly Roteiro[] = [
         alvo: "novo.rateio",
         instrucao: "Escolha o segundo valor e ajuste os percentuais",
         explicacao:
-          "O campo vira uma linha por valor: o nome, o percentual e, ao lado, quanto dá em reais. Deixe a Lavoura em 50,00% (R$ 1.500,00) e escolha o Pomar na outra linha, também com 50,00% (R$ 1.500,00). O mesmo valor não pode aparecer em duas linhas.",
+          "O campo vira uma linha por valor: o nome, o percentual e, ao lado, quanto dá em reais. Mude a Lavoura de 100 para 50,00% (R$ 1.500,00) e escolha o Pomar na outra linha, também com 50,00% (R$ 1.500,00). O mesmo valor não pode aparecer em duas linhas.",
         dica: "Precisa de mais um valor? Clique em “+ Adicionar”. Para tirar uma linha, use o X dela.",
         preenche: { "novo.rateio": "dividido" },
       },

@@ -219,7 +219,6 @@ export function CenaLancamento({ valores }: PropsCena) {
       />
       <DimensaoSimulada
         alvo="lanc.centroCusto"
-        alvoDividir="lanc.dividir"
         rotulo="Centro de custo"
         valor={valores["lanc.centroCusto"] ?? "Nenhum"}
       />

@@ -21,7 +21,6 @@ export const ALVOS = {
     "criar.classificacao",
     "criar.comprovante",
     "criar.categoria",
-    "criar.centroCusto",
     "criar.dividir",
     "criar.salvar",
   ],
