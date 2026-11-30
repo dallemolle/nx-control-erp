@@ -13,6 +13,7 @@ export const ajudaContasAReceber: DefinicaoAjuda = {
       "PV-número do pedido. Venda na maquininha sai em nome da operadora e é recebida em Financeiro → Repasses " +
       "de cartão.",
     "Para cadastrar muitos títulos de uma vez a partir de uma planilha, use o botão Importar CSV, acima da " +
-      "lista. O próprio diálogo explica as colunas do arquivo e tem um modelo para baixar.",
+      "lista. O próprio diálogo explica as colunas do arquivo e tem um modelo para baixar. Um título dividido " +
+      "entra pela planilha com os pares código e percentual na célula, como LAV:60;POM:40.",
   ],
 };

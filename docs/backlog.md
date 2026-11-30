@@ -443,6 +443,15 @@ continua, para cada item ter um número único). Prioridade a definir.
 
 ### 68. Rateio na importação por planilha
 
+- **Status:** feito na branch `feat/rateio-na-planilha` (2026-11-30): a célula
+  da dimensão aceita `LAV:60;POM:40` (percentual com vírgula ou ponto, `%`
+  opcional; código sozinho = 100%), conferida por `problemaDaSoma`; o
+  delimitador do arquivo sai do cabeçalho (`,` ou `;` do Excel em português) e
+  o BOM é ignorado; a prévia já recusa, com a linha, código inativo nas quatro
+  dimensões, categoria, fornecedor/cliente e conta bancária (antes só o
+  Confirmar recusava, sem a linha). Diálogo, modelo e ajuda de Contas a pagar e
+  a receber atualizados. Histórico.
+
 - **Problema:** a importação de títulos por planilha (Importar CSV) aceita um
   código por dimensão (centro de custo, centro de lucro, safra, projeto). Não
   há como importar um título já dividido entre dois ou mais valores.
@@ -663,6 +672,8 @@ Mesma numeração das seções acima.
 
 ### 67. Não há "Esqueci minha senha"
 
+- **Status:** adiado sem prazo (decisão de 2026-11-30): não há provedor de email para mandar o link ou a
+  mensagem. Volta quando houver.
 - **Problema:** quem esquece a senha depende do Administrador (item 43). Se o único Administrador esquecer a
   dele, ou a pessoa acessar empresas de clientes diferentes (inclusive com vínculo inativo) (a redefinição é recusada), não há saída pela tela.
 - **Onde:** tela de login; o sistema não envia email hoje.

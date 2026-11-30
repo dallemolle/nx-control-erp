@@ -9,6 +9,9 @@ describe("importação de títulos via CSV", () => {
   let categoriaNome: string;
   let centroCustoCodigo: string;
   let centroCustoId: string;
+  let centroCusto2Id: string;
+  let centroInativoId: string;
+  let categoriaInativaId: string;
   let contaAgencia: string;
   let contaConta: string;
 
@@ -32,11 +35,26 @@ describe("importação de títulos via CSV", () => {
       data: { filialId: fixture.filialId, nome: "Centro CSV", codigo: centroCustoCodigo },
     });
     centroCustoId = centroCusto.id;
+    centroCusto2Id = (
+      await prisma.centroCusto.create({ data: { filialId: fixture.filialId, nome: "Centro CSV 2", codigo: "CC-IMP2" } })
+    ).id;
+    centroInativoId = (
+      await prisma.centroCusto.create({
+        data: { filialId: fixture.filialId, nome: "Centro CSV parado", codigo: "CC-OFF", ativo: false },
+      })
+    ).id;
+    categoriaInativaId = (
+      await prisma.categoriaFinanceira.create({
+        data: { filialId: fixture.filialId, nome: "Categoria CSV parada", tipo: "DESPESA", ativo: false },
+      })
+    ).id;
   });
 
   afterAll(async () => {
-    await prisma.rateioTitulo.deleteMany({ where: { centroCustoId } });
-    await prisma.centroCusto.delete({ where: { id: centroCustoId } });
+    const centros = [centroCustoId, centroCusto2Id, centroInativoId];
+    await prisma.rateioTitulo.deleteMany({ where: { centroCustoId: { in: centros } } });
+    await prisma.centroCusto.deleteMany({ where: { id: { in: centros } } });
+    await prisma.categoriaFinanceira.delete({ where: { id: categoriaInativaId } });
     await limparFixtureFinanceiro(fixture);
     await prisma.$disconnect();
   });
@@ -130,6 +148,64 @@ describe("importação de títulos via CSV", () => {
 
     const totalDepois = await prisma.titulo.count({ where: { filialId: fixture.filialId } });
     expect(totalDepois).toBe(totalAntes);
+  });
+
+  describe("rateio na célula da dimensão", () => {
+    function linhaComCentro(documento: string, centro: string, sep = ",") {
+      return [fornecedorCnpj, documento, "2026-08-01", "2026-08-01", categoriaNome, centro, "", "", "", "", "", "", "1", "2026-09-01", "100.00"].join(
+        sep,
+      );
+    }
+
+    test("CSV com ponto e vírgula (Excel em português) e célula entre aspas grava o rateio dividido", async () => {
+      const csv = [cabecalho().replaceAll(",", ";"), linhaComCentro("CSV-RAT-1", '"CC-IMP:60;cc-imp2:40%"', ";")].join(
+        "\r\n",
+      );
+      const linhas = await validarCsv(fixture.sessao, "PAGAR", csv);
+      expect(linhas[0].erros).toEqual([]);
+      const [titulo] = await confirmarImportacao(fixture.sessao, "PAGAR", linhas);
+      const rateio = await prisma.rateioTitulo.findMany({ where: { tituloId: titulo.id }, orderBy: { percentual: "desc" } });
+      expect(rateio.map((r) => [r.centroCustoId, Number(r.percentual)])).toEqual([
+        [centroCustoId, 60],
+        [centroCusto2Id, 40],
+      ]);
+    });
+
+    test("CSV com vírgula aceita o ponto e vírgula sem aspas e o decimal com aspas", async () => {
+      const csv = [cabecalho(), linhaComCentro("CSV-RAT-2", '"CC-IMP:33,33;CC-IMP2:66,67"')].join("\n");
+      const linhas = await validarCsv(fixture.sessao, "PAGAR", csv);
+      expect(linhas[0].erros).toEqual([]);
+    });
+
+    test("soma diferente de 100, valor repetido e código desconhecido aparecem na linha", async () => {
+      const csv = [
+        cabecalho(),
+        linhaComCentro("CSV-RAT-3", "CC-IMP:50;CC-IMP2:40"),
+        linhaComCentro("CSV-RAT-4", "CC-IMP:50;cc-imp:50"),
+        linhaComCentro("CSV-RAT-5", "CC-IMP:50;XYZ:50"),
+        linhaComCentro("CSV-RAT-6", "CC-IMP;CC-IMP2"),
+      ].join("\n");
+      const linhas = await validarCsv(fixture.sessao, "PAGAR", csv);
+      expect(linhas.map((l) => l.erros)).toEqual([
+        ["Centro de custo: a soma dá 90,00%; precisa dar 100,00%"],
+        ["Centro de custo: o mesmo valor aparece duas vezes"],
+        ['Centro de custo "XYZ" não encontrado'],
+        ["Centro de custo: informe o percentual de cada valor (ex.: LAV:50;POM:50)"],
+      ]);
+    });
+
+    test("centro de custo e categoria inativos são recusados já na prévia", async () => {
+      const csv = [
+        cabecalho(),
+        linhaComCentro("CSV-RAT-7", "CC-IMP:50;CC-OFF:50"),
+        `${fornecedorCnpj},CSV-RAT-8,2026-08-01,2026-08-01,Categoria CSV parada,,,,,,,,1,2026-09-01,100.00`,
+      ].join("\n");
+      const linhas = await validarCsv(fixture.sessao, "PAGAR", csv);
+      expect(linhas.map((l) => l.erros)).toEqual([
+        ['Centro de custo "CC-OFF" está inativo'],
+        ['Categoria financeira "Categoria CSV parada" está inativa'],
+      ]);
+    });
   });
 
   describe("colunas fiscais (opcionais)", () => {

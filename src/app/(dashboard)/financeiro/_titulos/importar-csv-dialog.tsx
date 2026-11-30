@@ -14,10 +14,10 @@ const COLUNAS_CSV = [
   { nome: "dataEmissao", obrigatoria: true, descricao: "Data de emissão (aaaa-mm-dd)" },
   { nome: "dataCompetencia", obrigatoria: true, descricao: "Data de competência (aaaa-mm-dd)" },
   { nome: "categoriaFinanceira", obrigatoria: true, descricao: "Nome exato da categoria financeira já cadastrada" },
-  { nome: "centroCusto", obrigatoria: false, descricao: "Código do centro de custo já cadastrado" },
-  { nome: "centroLucro", obrigatoria: false, descricao: "Código do centro de lucro já cadastrado" },
-  { nome: "safra", obrigatoria: false, descricao: "Nome exato da safra já cadastrada" },
-  { nome: "projeto", obrigatoria: false, descricao: "Código do projeto já cadastrado" },
+  { nome: "centroCusto", obrigatoria: false, descricao: "Código do centro de custo já cadastrado (pode dividir, veja abaixo)" },
+  { nome: "centroLucro", obrigatoria: false, descricao: "Código do centro de lucro já cadastrado (pode dividir)" },
+  { nome: "safra", obrigatoria: false, descricao: "Nome exato da safra já cadastrada (pode dividir)" },
+  { nome: "projeto", obrigatoria: false, descricao: "Código do projeto já cadastrado (pode dividir)" },
   { nome: "contaBancariaAgencia", obrigatoria: false, descricao: "Agência da conta bancária prevista (preencher junto com a conta)" },
   { nome: "contaBancariaConta", obrigatoria: false, descricao: "Número da conta bancária prevista (preencher junto com a agência)" },
   { nome: "formaPagamento", obrigatoria: false, descricao: "Texto livre (ex.: Boleto, PIX)" },
@@ -64,7 +64,30 @@ function montarModeloCsv(tipo: TipoTitulo): string {
     "1",
     "",
   ].join(",");
-  return `${cabecalho}\n${linhaExemplo}\n`;
+  // Segundo exemplo: título dividido entre dois centros de custo (aspas por causa do ";" e da vírgula decimal).
+  const linhaDividida = [
+    "12.345.678/0001-90",
+    tipo === "PAGAR" ? "NF-0002" : "REC-0002",
+    "2026-09-01",
+    "2026-09-01",
+    "Insumos Agrícolas",
+    '"LAV:60;POM:40"',
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Boleto",
+    "1",
+    "2026-10-01",
+    "3000.00",
+    "GERENCIAL",
+    "RECIBO",
+    "",
+    "",
+    "",
+  ].join(",");
+  return `${cabecalho}\n${linhaExemplo}\n${linhaDividida}\n`;
 }
 
 export function ImportarCsvDialog({ tipo }: { tipo: TipoTitulo }) {
@@ -129,6 +152,13 @@ export function ImportarCsvDialog({ tipo }: { tipo: TipoTitulo }) {
                   </li>
                 ))}
               </ul>
+              <p>
+                Para dividir o título entre dois ou mais centros de custo, centros de lucro, safras ou projetos, escreva
+                na célula os pares código e percentual separados por ponto e vírgula, como{" "}
+                <span className="font-mono">LAV:60;POM:40</span>. A soma precisa dar exatamente 100% (até 2 casas, como{" "}
+                <span className="font-mono">33,33</span>). Um código sozinho vale 100%. Num arquivo separado por
+                vírgula, ponha a célula entre aspas se o percentual tiver vírgula; o Excel faz isso sozinho ao salvar.
+              </p>
               <a
                 href={modeloCsvHref}
                 download={`modelo-importacao-titulos-${tipo.toLowerCase()}.csv`}
