@@ -3,10 +3,8 @@ import { Prisma } from "@prisma/client";
 import { diferencaDoGrupo } from "@/lib/conciliacaoGrupo";
 import { formatarMoeda } from "@/lib/formatacao";
 import { garantirComprovanteValido } from "@/server/services/classificacaoFiscal";
-import {
-  validarReferenciasDoLancamento,
-  type ReferenciasDoLancamento,
-} from "@/server/services/referenciasDoLancamento";
+import { validarReferenciasDoLancamento } from "@/server/services/referenciasDoLancamento";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { requirePermission, requireAlteracaoFilial } from "@/server/auth/permissions";
 import { registrarAuditoria } from "@/server/audit/registrar";
@@ -503,7 +501,12 @@ export async function desconciliar(sessao: SessaoAtiva, linhaExtratoId: string):
 }
 
 /** Dados de um lançamento avulso criado na conciliação (a partir da linha ou da diferença do grupo). */
-export type DadosLancamentoAvulso = ReferenciasDoLancamento & {
+export type DadosLancamentoAvulso = {
+  categoriaFinanceiraId: string | null;
+  centroCustoId: string | null;
+  centroLucroId: string | null;
+  safraId: string | null;
+  projetoId: string | null;
   descricao: string;
   /** Omitida = FISCAL (tarifas, IOF e rendimentos são documentos bancários). */
   classificacaoFiscal?: ClassificacaoFiscal;
@@ -514,10 +517,12 @@ export type DadosLancamentoAvulso = ReferenciasDoLancamento & {
 async function prepararLancamentoAvulso(filialId: string, dados: DadosLancamentoAvulso) {
   await validarReferenciasDoLancamento(filialId, {
     categoriaFinanceiraId: dados.categoriaFinanceiraId,
-    centroCustoId: dados.centroCustoId,
-    centroLucroId: dados.centroLucroId,
-    safraId: dados.safraId,
-    projetoId: dados.projetoId,
+    rateio: {
+      CENTRO_CUSTO: rateioUnico(dados.centroCustoId),
+      CENTRO_LUCRO: rateioUnico(dados.centroLucroId),
+      SAFRA: rateioUnico(dados.safraId),
+      PROJETO: rateioUnico(dados.projetoId),
+    },
   });
   const classificacaoFiscal = dados.classificacaoFiscal ?? "FISCAL";
   const tipoComprovante = dados.tipoComprovante ?? null;

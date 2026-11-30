@@ -11,7 +11,8 @@ import {
 } from "@/server/services/classificacaoFiscal";
 import type { SessaoAtiva } from "@/server/auth/sessao";
 import { garantirSemBaixaPendente } from "./baixa";
-import { validarReferenciasDoLancamento, type ReferenciasDoLancamento } from "./referenciasDoLancamento";
+import { validarReferenciasDoLancamento } from "./referenciasDoLancamento";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import {
   argumentosDeCursor,
   CursorInvalidoError,
@@ -156,7 +157,15 @@ export async function validarReferenciasDoTitulo(
   dados: TituloHeaderFormValues,
   db: ClientePrisma = prisma,
   /** Na edição: a contraparte, a conta, a categoria e as dimensões que o título já tem (podem continuar mesmo inativas). */
-  atual: { contraparteId: string | null; contaBancariaId: string | null } & Partial<ReferenciasDoLancamento> = {
+  atual: {
+    contraparteId: string | null;
+    contaBancariaId: string | null;
+    categoriaFinanceiraId?: string | null;
+    centroCustoId?: string | null;
+    centroLucroId?: string | null;
+    safraId?: string | null;
+    projetoId?: string | null;
+  } = {
     contraparteId: null,
     contaBancariaId: null,
   },
@@ -169,12 +178,25 @@ export async function validarReferenciasDoTitulo(
     filialId,
     {
       categoriaFinanceiraId: campos.categoriaFinanceiraId,
-      centroCustoId: campos.centroCustoId,
-      centroLucroId: campos.centroLucroId,
-      safraId: campos.safraId,
-      projetoId: campos.projetoId,
+      rateio: {
+        CENTRO_CUSTO: rateioUnico(campos.centroCustoId),
+        CENTRO_LUCRO: rateioUnico(campos.centroLucroId),
+        SAFRA: rateioUnico(campos.safraId),
+        PROJETO: rateioUnico(campos.projetoId),
+      },
     },
-    { db, atual },
+    {
+      db,
+      atual: {
+        categoriaFinanceiraId: atual.categoriaFinanceiraId,
+        rateio: {
+          CENTRO_CUSTO: rateioUnico(atual.centroCustoId),
+          CENTRO_LUCRO: rateioUnico(atual.centroLucroId),
+          SAFRA: rateioUnico(atual.safraId),
+          PROJETO: rateioUnico(atual.projetoId),
+        },
+      },
+    },
   );
   if (
     campos.contaBancariaId &&

@@ -21,6 +21,7 @@ import {
   type Paginacao,
 } from "@/server/services/paginacao";
 import { validarReferenciasDoLancamento } from "@/server/services/referenciasDoLancamento";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { Prisma, type LancamentoBancario, type TipoComprovante } from "@prisma/client";
 
@@ -230,10 +231,12 @@ export async function criarLancamentoManual(sessao: SessaoAtiva, dados: Lancamen
   const projetoId = normalizarOpcional(dados.projetoId);
   await validarReferenciasDoLancamento(sessao.filialId, {
     categoriaFinanceiraId,
-    centroCustoId,
-    centroLucroId,
-    safraId,
-    projetoId,
+    rateio: {
+      CENTRO_CUSTO: rateioUnico(centroCustoId),
+      CENTRO_LUCRO: rateioUnico(centroLucroId),
+      SAFRA: rateioUnico(safraId),
+      PROJETO: rateioUnico(projetoId),
+    },
   });
 
   const classificacaoFiscal = dados.classificacaoFiscal ?? "FISCAL";
@@ -367,7 +370,29 @@ export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, da
     projetoId: normalizarOpcional(dados.projetoId),
   };
   // Na edição, a categoria e as dimensões que o lançamento já tem podem ficar mesmo inativas.
-  await validarReferenciasDoLancamento(sessao.filialId, referencias, { atual });
+  await validarReferenciasDoLancamento(
+    sessao.filialId,
+    {
+      categoriaFinanceiraId: referencias.categoriaFinanceiraId,
+      rateio: {
+        CENTRO_CUSTO: rateioUnico(referencias.centroCustoId),
+        CENTRO_LUCRO: rateioUnico(referencias.centroLucroId),
+        SAFRA: rateioUnico(referencias.safraId),
+        PROJETO: rateioUnico(referencias.projetoId),
+      },
+    },
+    {
+      atual: {
+        categoriaFinanceiraId: atual.categoriaFinanceiraId,
+        rateio: {
+          CENTRO_CUSTO: rateioUnico(atual.centroCustoId),
+          CENTRO_LUCRO: rateioUnico(atual.centroLucroId),
+          SAFRA: rateioUnico(atual.safraId),
+          PROJETO: rateioUnico(atual.projetoId),
+        },
+      },
+    },
+  );
 
   const classificacaoFiscal = dados.classificacaoFiscal ?? "FISCAL";
   const tipoComprovante = normalizarOpcional(dados.tipoComprovante) as TipoComprovante | null;
