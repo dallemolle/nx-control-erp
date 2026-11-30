@@ -304,6 +304,8 @@ model CentroCusto {
   filhos               CentroCusto[]        @relation("CentroCustoHierarquia")
   titulos              Titulo[]
   lancamentosBancarios LancamentoBancario[]
+  rateiosTitulo        RateioTitulo[]
+  rateiosLancamento    RateioLancamento[]
 
   @@unique([filialId, codigo])
   @@index([filialId])
@@ -322,6 +324,8 @@ model CentroLucro {
   filial               Filial               @relation(fields: [filialId], references: [id], onDelete: Cascade)
   titulos              Titulo[]
   lancamentosBancarios LancamentoBancario[]
+  rateiosTitulo        RateioTitulo[]
+  rateiosLancamento    RateioLancamento[]
 
   @@unique([filialId, codigo])
   @@index([filialId])
@@ -344,6 +348,8 @@ model Safra {
   lancamentosBancarios LancamentoBancario[]
   orcamentosSafra      OrcamentoSafra[]
   recepcoesFruto       RecepcaoFruto[]
+  rateiosTitulo        RateioTitulo[]
+  rateiosLancamento    RateioLancamento[]
 
   @@unique([filialId, nome])
   @@index([filialId])
@@ -363,6 +369,8 @@ model Projeto {
   filial               Filial               @relation(fields: [filialId], references: [id], onDelete: Cascade)
   titulos              Titulo[]
   lancamentosBancarios LancamentoBancario[]
+  rateiosTitulo        RateioTitulo[]
+  rateiosLancamento    RateioLancamento[]
 
   @@unique([filialId, codigo])
   @@index([filialId])
@@ -634,6 +642,7 @@ model Titulo {
   recepcaoFruto   RecepcaoFruto?
   pedidoVenda     PedidoVenda?   @relation("TituloDoPedido")
   pedidoVendaTaxa PedidoVenda?   @relation("TituloTaxaDoPedido")
+  rateios         RateioTitulo[]
 
   @@index([filialId])
   @@index([fornecedorId])
@@ -777,6 +786,7 @@ model LancamentoBancario {
   projeto             Projeto?             @relation(fields: [projetoId], references: [id])
   usuario             Usuario              @relation(fields: [usuarioId], references: [id])
   grupoConciliacao    GrupoConciliacao?    @relation(fields: [grupoConciliacaoId], references: [id])
+  rateios             RateioLancamento[]
 
   @@index([filialId])
   @@index([contaBancariaId])
@@ -784,6 +794,55 @@ model LancamentoBancario {
   @@index([grupoConciliacaoId])
   @@index([filialId, classificacaoFiscal, data])
   @@map("lancamentos_bancarios")
+}
+
+enum DimensaoRateio {
+  CENTRO_CUSTO
+  CENTRO_LUCRO
+  SAFRA
+  PROJETO
+}
+
+model RateioTitulo {
+  id            String         @id @default(uuid())
+  tituloId      String
+  dimensao      DimensaoRateio
+  centroCustoId String?
+  centroLucroId String?
+  safraId       String?
+  projetoId     String?
+  percentual    Decimal        @db.Decimal(5, 2)
+
+  titulo      Titulo       @relation(fields: [tituloId], references: [id], onDelete: Cascade)
+  centroCusto CentroCusto? @relation(fields: [centroCustoId], references: [id])
+  centroLucro CentroLucro? @relation(fields: [centroLucroId], references: [id])
+  safra       Safra?       @relation(fields: [safraId], references: [id])
+  projeto     Projeto?     @relation(fields: [projetoId], references: [id])
+
+  @@index([tituloId])
+  @@index([safraId])
+  @@map("rateios_titulo")
+}
+
+model RateioLancamento {
+  id            String         @id @default(uuid())
+  lancamentoId  String
+  dimensao      DimensaoRateio
+  centroCustoId String?
+  centroLucroId String?
+  safraId       String?
+  projetoId     String?
+  percentual    Decimal        @db.Decimal(5, 2)
+
+  lancamento  LancamentoBancario @relation(fields: [lancamentoId], references: [id], onDelete: Cascade)
+  centroCusto CentroCusto?       @relation(fields: [centroCustoId], references: [id])
+  centroLucro CentroLucro?       @relation(fields: [centroLucroId], references: [id])
+  safra       Safra?             @relation(fields: [safraId], references: [id])
+  projeto     Projeto?           @relation(fields: [projetoId], references: [id])
+
+  @@index([lancamentoId])
+  @@index([safraId])
+  @@map("rateios_lancamento")
 }
 
 model ExtratoImportado {

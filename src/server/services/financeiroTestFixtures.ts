@@ -124,6 +124,9 @@ export async function criarFixtureFinanceiro(
 export async function limparFixtureFinanceiro(fixture: FixtureFinanceiro): Promise<void> {
   await prisma.linhaExtrato.deleteMany({ where: { contaBancaria: { filialId: fixture.filialId } } });
   await prisma.extratoImportado.deleteMany({ where: { filialId: fixture.filialId } });
+  // Rateios antes de lançamentos, títulos e dos cadastros que eles apontam (centro, safra, projeto).
+  await prisma.rateioLancamento.deleteMany({ where: { lancamento: { filialId: fixture.filialId } } });
+  await prisma.rateioTitulo.deleteMany({ where: { titulo: { filialId: fixture.filialId } } });
   await prisma.lancamentoBancario.deleteMany({ where: { filialId: fixture.filialId } });
   await prisma.grupoConciliacao.deleteMany({ where: { filialId: fixture.filialId } });
   await prisma.saldoBancarioInformado.deleteMany({ where: { contaBancaria: { filialId: fixture.filialId } } });

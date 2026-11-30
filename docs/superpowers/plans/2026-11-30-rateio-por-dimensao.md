@@ -275,4 +275,4 @@ export function estadoDoRodape(linhas): { tipo: "ok" | "falta" | "passa"; texto:
 
 ## Contagens
 
-(preenchido na Tarefa 0)
+títulos 17; com dimensão 13 (centro de custo 9, centro de lucro 5, safra 7, projeto 2); lançamentos manuais com dimensão 0; transferências com dimensão 0; baixas 3, divergentes do título 0; manual com baixaId 0.
