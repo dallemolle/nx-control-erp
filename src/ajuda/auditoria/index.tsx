@@ -161,10 +161,7 @@ export const NOMES_DO_EXEMPLO: NomesDaAuditoria = {
     LancamentoBancario: { cmi3v8r1t0012m5w7b2n4c9qe: "Pagamento NF 4512" },
     ConfiguracaoProducao: { cmh0c3conf0001l8v3p2w9r6tc: "Configuração de produção" },
   },
-  links: {
-    Fruta: { cmh2f1acai0001l8v3j6d7z4xa: "/frutas" },
-    Insumo: { cmh2f2ener0003l8v3k8e1c5ya: "/insumos" },
-  },
+  links: {},
 };
 
 export const ALVOS = {

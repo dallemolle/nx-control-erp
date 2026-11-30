@@ -52,6 +52,7 @@ describe("ajuda da Auditoria", () => {
     expect(acai).toContain("Antes");
     expect(acai).toContain("Depois");
     expect(acai).toContain("Custo padrão (kg)");
+    expect(acai).not.toContain("Abrir");
     const operadora = renderizar({ painel: "operadora" });
     expect(operadora).toContain("Débito · Taxa");
   });
