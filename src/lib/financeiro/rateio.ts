@@ -37,6 +37,27 @@ export function rateioVazio(): RateioPorDimensao {
   return { CENTRO_CUSTO: [], CENTRO_LUCRO: [], SAFRA: [], PROJETO: [] };
 }
 
+type LinhaDoBanco = {
+  dimensao: DimensaoRateio;
+  centroCustoId: string | null;
+  centroLucroId: string | null;
+  safraId: string | null;
+  projetoId: string | null;
+  percentual: { toNumber(): number } | number;
+};
+
+/** Linhas do banco -> rateio por dimensão (percentual em number, ordem estável pelo id do valor). */
+export function rateioDasLinhas(linhas: LinhaDoBanco[]): RateioPorDimensao {
+  const rateio = rateioVazio();
+  for (const l of linhas) {
+    const id = l[COLUNA_RATEIO[l.dimensao]];
+    if (!id) continue;
+    rateio[l.dimensao].push({ id, percentual: typeof l.percentual === "number" ? l.percentual : l.percentual.toNumber() });
+  }
+  for (const dimensao of DIMENSOES_RATEIO) rateio[dimensao].sort((a, b) => a.id.localeCompare(b.id));
+  return rateio;
+}
+
 /** Sem valor = sem rateio; um valor só = 100% nele. */
 export function rateioUnico(id: string | null | undefined): LinhaRateio[] {
   return id ? [{ id, percentual: 100 }] : [];

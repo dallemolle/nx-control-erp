@@ -6,7 +6,7 @@ import {
   DIMENSOES_RATEIO,
   ROTULO_DIMENSAO,
   problemaDaSoma,
-  rateioVazio,
+  rateioDasLinhas,
   textoDoRateio,
   type DimensaoRateio,
   type RateioPorDimensao,
@@ -113,26 +113,8 @@ export const SELECT_RATEIO_COM_CADASTRO = {
   projeto: { select: { nome: true, codigo: true } },
 } as const;
 
-type LinhaDoBanco = {
-  dimensao: DimensaoRateio;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
-  percentual: { toNumber(): number } | number;
-};
-
-/** Linhas do banco -> rateio por dimensão (percentual em number, ordem estável pelo id do valor). */
-export function rateioDasLinhas(linhas: LinhaDoBanco[]): RateioPorDimensao {
-  const rateio = rateioVazio();
-  for (const l of linhas) {
-    const id = l[COLUNA_RATEIO[l.dimensao]];
-    if (!id) continue;
-    rateio[l.dimensao].push({ id, percentual: typeof l.percentual === "number" ? l.percentual : l.percentual.toNumber() });
-  }
-  for (const dimensao of DIMENSOES_RATEIO) rateio[dimensao].sort((a, b) => a.id.localeCompare(b.id));
-  return rateio;
-}
+// `rateioDasLinhas` mora em `@/lib/financeiro/rateio` (as telas usam); reexportada para os serviços.
+export { rateioDasLinhas };
 
 async function nomesDaDimensao(db: ClientePrisma, dimensao: DimensaoRateio, ids: string[]) {
   const where = { id: { in: ids } };

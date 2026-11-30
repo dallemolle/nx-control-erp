@@ -1,8 +1,14 @@
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { rejeicaoEmAberto } from "@/lib/financeiro/rejeicaoEmAberto";
 import { totalAbatido } from "@/lib/financeiro/valorAbatido";
-import { COLUNA_RATEIO, DIMENSOES_RATEIO, textoDoRateio, type DimensaoRateio, type RateioPorDimensao } from "@/lib/financeiro/rateio";
-import { rateioDasLinhas } from "@/server/services/rateio";
+import {
+  COLUNA_RATEIO,
+  DIMENSOES_RATEIO,
+  rateioDasLinhas,
+  textoDoRateio,
+  type DimensaoRateio,
+  type RateioPorDimensao,
+} from "@/lib/financeiro/rateio";
 import { dadosBancariosDaContraparte, type DadosBancariosDoCadastro } from "@/lib/financeiro/dadosBancarios";
 
 type ValorDecimal = number | string | { toString(): string };
@@ -152,6 +158,7 @@ function dadosBancariosDoTitulo(titulo: Pick<TituloDoServico, "fornecedor" | "cl
 function rateioParaCliente(rateios: LinhaDeRateioDoServico[]): {
   rateio: RateioPorDimensao;
   rateioTextos: Record<DimensaoRateio, string>;
+  rateioNomes: Record<string, string>;
 } {
   const rateio = rateioDasLinhas(rateios.map((l) => ({ ...l, percentual: numero(l.percentual) })));
   const nomes = new Map<string, string>();
@@ -162,7 +169,7 @@ function rateioParaCliente(rateios: LinhaDeRateioDoServico[]): {
   }
   const rateioTextos = { CENTRO_CUSTO: "", CENTRO_LUCRO: "", SAFRA: "", PROJETO: "" };
   for (const d of DIMENSOES_RATEIO) rateioTextos[d] = textoDoRateio(rateio[d], (id) => nomes.get(id) ?? id);
-  return { rateio, rateioTextos };
+  return { rateio, rateioTextos, rateioNomes: Object.fromEntries(nomes) };
 }
 
 /**
