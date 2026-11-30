@@ -68,8 +68,8 @@ function somar(totais: Map<string | null, TotaisPorDimensao>, chave: string | nu
 }
 
 /**
- * Consulta e agregação do realizado por dimensão — campo direto primeiro,
- * fallback via baixa->parcela->titulo; sem os dois, chave `null`. `filtro`
+ * Consulta e agregação do realizado por dimensão — o rateio próprio do lançamento
+ * na dimensão; senão o rateio do título da baixa; senão chave `null`. `filtro`
  * restringe o que entra (período, safras) além do recorte fixo: filial,
  * conciliado e classificação (contas inativas contam: o histórico delas não some).
  */
@@ -149,9 +149,8 @@ export async function buscarRealizadoPorSafras(
 }
 
 /**
- * Realizado por dimensão — campo direto primeiro (lançamentos criados após
- * a correção na origem), fallback via baixa->parcela->titulo pra dado
- * histórico. Sem os dois, cai em `null` ("Não classificado"). Wrapper fino
+ * Realizado por dimensão — rateio próprio da dimensão no lançamento; senão o
+ * rateio do título da baixa; senão cai em `null` ("Não classificado"). Wrapper fino
  * sobre a versão por intervalo — usado pelo relatório mensal (2a) e por
  * nada mais; a lógica de query vive só em `somarRealizadoPorDimensao`.
  */
@@ -240,8 +239,8 @@ export async function buscarProjetadoPorSafras(
 }
 
 /**
- * Projetado por dimensão — sempre via `Titulo`, direto (não há fallback
- * necessário: a parcela projetada só existe através do título). Wrapper
+ * Projetado por dimensão — sempre pelo rateio do `Titulo` (a parcela
+ * projetada só existe através do título). Wrapper
  * fino sobre a versão por intervalo, mesmo motivo do realizado acima.
  */
 export async function buscarProjetadoPorDimensao(

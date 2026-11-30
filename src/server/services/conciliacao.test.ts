@@ -773,11 +773,6 @@ describe("criarLancamentoDaLinha", () => {
       },
     });
 
-    // Compatibilidade até a Tarefa 10: as colunas antigas seguem gravadas.
-    expect(lancamento.centroCustoId).toBe(centroCusto.id);
-    expect(lancamento.centroLucroId).toBe(centroLucro.id);
-    expect(lancamento.safraId).toBe(safra.id);
-    expect(lancamento.projetoId).toBe(projeto.id);
     const linhasGravadas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lancamento.id } });
     expect(linhasGravadas.map((l) => l.dimensao).sort()).toEqual(["CENTRO_CUSTO", "CENTRO_LUCRO", "PROJETO", "SAFRA"]);
   });
@@ -813,8 +808,6 @@ describe("criarLancamentoDaLinha", () => {
     const linhasGravadas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lancamento.id } });
     expect(linhasGravadas).toHaveLength(2);
     expect(linhasGravadas.every((l) => l.dimensao === "CENTRO_CUSTO" && Number(l.percentual) === 50)).toBe(true);
-    // Rateio de mais de uma linha não cabe na coluna antiga.
-    expect(lancamento.centroCustoId).toBeNull();
   });
 
   test("recusa categoria financeira de outra filial e não concilia a linha", async () => {

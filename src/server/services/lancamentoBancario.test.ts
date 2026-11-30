@@ -255,10 +255,8 @@ describe("dimensões analíticas em criarLancamentoManual", () => {
       rateioProjeto: rateioUnico(projetoId),
     });
 
-    expect(lancamento.centroCustoId).toBe(centroCustoId);
-    expect(lancamento.centroLucroId).toBe(centroLucroId);
-    expect(lancamento.safraId).toBe(safraId);
-    expect(lancamento.projetoId).toBe(projetoId);
+    const linhas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lancamento.id } });
+    expect(linhas.map((l) => l.dimensao).sort()).toEqual(["CENTRO_CUSTO", "CENTRO_LUCRO", "PROJETO", "SAFRA"]);
   });
 
   test("aceita omitir as 4 dimensões (todas opcionais)", async () => {
@@ -271,10 +269,7 @@ describe("dimensões analíticas em criarLancamentoManual", () => {
       categoriaFinanceiraId: "__nenhum__",
     });
 
-    expect(lancamento.centroCustoId).toBeNull();
-    expect(lancamento.centroLucroId).toBeNull();
-    expect(lancamento.safraId).toBeNull();
-    expect(lancamento.projetoId).toBeNull();
+    expect(await prisma.rateioLancamento.count({ where: { lancamentoId: lancamento.id } })).toBe(0);
   });
 
   test("recusa centro de custo que não pertence à filial ativa", async () => {
@@ -956,22 +951,20 @@ describe("rateio do lançamento", () => {
     };
   }
 
-  test("safra 70/30 grava duas linhas, audita o texto e não preenche a coluna antiga", async () => {
+  test("safra 70/30 grava duas linhas e audita o texto", async () => {
     const lanc = await criarLancamentoManual(fx.sessao, dados({ rateioSafra: SAFRA_70_30() }));
 
     const linhas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lanc.id } });
     expect(linhas).toHaveLength(2);
     expect(linhas.every((l) => l.dimensao === "SAFRA")).toBe(true);
     expect(linhas.map((l) => Number(l.percentual)).sort()).toEqual([30, 70]);
-    expect(lanc.safraId).toBeNull();
 
     const log = await prisma.auditLog.findFirstOrThrow({ where: { entidadeId: lanc.id, acao: "CRIAR" } });
     expect(log.valorNovo).toMatchObject({ rateioSafra: "Milho 26 30% · Soja 26 70%" });
   });
 
-  test("rateio de uma linha de 100% também grava a coluna antiga", async () => {
+  test("rateio de uma linha de 100% grava uma linha", async () => {
     const lanc = await criarLancamentoManual(fx.sessao, dados({ rateioSafra: rateioUnico(safraA) }));
-    expect(lanc.safraId).toBe(safraA);
     expect(await prisma.rateioLancamento.count({ where: { lancamentoId: lanc.id } })).toBe(1);
   });
 

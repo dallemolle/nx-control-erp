@@ -266,10 +266,6 @@ describe("titulo (filial-scoped)", () => {
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 500 }],
     });
 
-    expect(titulo.centroCustoId).toBeNull();
-    expect(titulo.centroLucroId).toBeNull();
-    expect(titulo.safraId).toBeNull();
-    expect(titulo.projetoId).toBeNull();
     expect(titulo.contaBancariaId).toBeNull();
   });
 
@@ -521,7 +517,7 @@ describe("titulo (filial-scoped)", () => {
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { centroCustoId: centroCusto.id });
-    expect(filtrados.every((t) => t.centroCustoId === centroCusto.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.centroCustoId === centroCusto.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -546,7 +542,7 @@ describe("titulo (filial-scoped)", () => {
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { centroLucroId: centroLucro.id });
-    expect(filtrados.every((t) => t.centroLucroId === centroLucro.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.centroLucroId === centroLucro.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -576,7 +572,7 @@ describe("titulo (filial-scoped)", () => {
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { safraId: safra.id });
-    expect(filtrados.every((t) => t.safraId === safra.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.safraId === safra.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -601,7 +597,7 @@ describe("titulo (filial-scoped)", () => {
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { projetoId: projeto.id });
-    expect(filtrados.every((t) => t.projetoId === projeto.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.projetoId === projeto.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -978,7 +974,7 @@ describe("título com rateio por dimensão", () => {
     { id: b, percentual: 50 },
   ];
 
-  test("criar com {A 50, B 50} grava duas linhas e deixa as colunas antigas nulas", async () => {
+  test("criar com {A 50, B 50} grava duas linhas", async () => {
     const a = await novoCentro("Centro A");
     const b = await novoCentro("Centro B");
     const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
@@ -989,19 +985,15 @@ describe("título com rateio por dimensão", () => {
     expect(linhas).toHaveLength(2);
     expect(linhas.map((l) => Number(l.percentual))).toEqual([50, 50]);
     expect(linhas.every((l) => l.dimensao === "CENTRO_CUSTO")).toBe(true);
-    const gravado = await prisma.titulo.findUniqueOrThrow({ where: { id: titulo.id } });
-    expect(gravado.centroCustoId).toBeNull();
     const auditoria = await prisma.auditLog.findFirstOrThrow({
       where: { entidade: "Titulo", entidadeId: titulo.id, acao: "CRIAR" },
     });
     expect((auditoria.valorNovo as Record<string, unknown>).rateioCentroCusto).toBe("Centro A 50% · Centro B 50%");
   });
 
-  test("criar com um valor só a 100% grava a coluna antiga (escrita de compatibilidade)", async () => {
+  test("criar com um valor só a 100% grava uma linha de rateio", async () => {
     const a = await novoCentro("Centro Único");
     const titulo = await criarTitulo(fixture.sessao, "PAGAR", { ...dados(rateioUnico(a.id), "NF-RATEIO-1"), parcelas });
-    const gravado = await prisma.titulo.findUniqueOrThrow({ where: { id: titulo.id } });
-    expect(gravado.centroCustoId).toBe(a.id);
     expect(await prisma.rateioTitulo.count({ where: { tituloId: titulo.id } })).toBe(1);
   });
 
@@ -1017,7 +1009,6 @@ describe("título com rateio por dimensão", () => {
     const linhas = await prisma.rateioTitulo.findMany({ where: { tituloId: titulo.id } });
     expect(linhas).toHaveLength(1);
     expect(linhas[0].centroCustoId).toBe(a.id);
-    expect((await prisma.titulo.findUniqueOrThrow({ where: { id: titulo.id } })).centroCustoId).toBe(a.id);
     const auditoria = await prisma.auditLog.findFirstOrThrow({
       where: { entidade: "Titulo", entidadeId: titulo.id, acao: "ATUALIZAR" },
     });

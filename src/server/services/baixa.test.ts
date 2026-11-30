@@ -365,10 +365,6 @@ describe("baixa (fluxo de aprovação)", () => {
     await aprovarBaixa(fixtureTesouraria.sessao, baixa.id);
 
     const lancamento = await prisma.lancamentoBancario.findFirstOrThrow({ where: { baixaId: baixa.id } });
-    expect(lancamento.centroCustoId).toBeNull();
-    expect(lancamento.centroLucroId).toBeNull();
-    expect(lancamento.safraId).toBeNull();
-    expect(lancamento.projetoId).toBeNull();
     expect(await prisma.rateioLancamento.count({ where: { lancamentoId: lancamento.id } })).toBe(0);
     // O rateio continua no título.
     expect(await prisma.rateioTitulo.count({ where: { tituloId: titulo.id } })).toBe(4);

@@ -86,7 +86,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
   });
 
   describe("buscarRealizadoPorDimensao", () => {
-    test("soma pelo campo direto quando presente", async () => {
+    test("soma pelo rateio próprio do lançamento", async () => {
       await prisma.lancamentoBancario.create({
         data: {
           filialId: fixture.filialId,
@@ -106,7 +106,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
       expect(totais.get(centroCustoAtivoId)?.saidas).toBe(200);
     });
 
-    test("usa o fallback via baixa quando o campo direto está nulo (dado histórico)", async () => {
+    test("lançamento de baixa usa o rateio do título", async () => {
       const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
         contraparteId: fixture.fornecedorId,
         documento: `FCD-FALLBACK-${Date.now()}`,
@@ -133,11 +133,9 @@ describe("fluxoDeCaixaPorDimensao", () => {
       });
       await aprovarBaixa(fixture.sessaoAdmin, baixa.id);
 
-      // Simula dado histórico anterior a esta correção: apaga o campo direto
-      // que aprovarBaixa já copiou (Task 3), deixando só o vínculo via baixaId.
-      // Também concilia o lançamento — aprovarBaixa não marca `conciliado`
-      // (isso só acontece no fluxo de conciliação bancária, fora do escopo
-      // desta task), e o realizado só considera lançamentos conciliados.
+      // O lançamento da baixa não tem rateio próprio: vale o do título.
+      // Concilia o lançamento — aprovarBaixa não marca `conciliado` (só a conciliação
+      // bancária marca), e o realizado só considera lançamentos conciliados.
       await prisma.lancamentoBancario.updateMany({
         where: { baixaId: baixa.id },
         data: { conciliado: true },
@@ -147,7 +145,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
       expect(totais.get(centroCustoAtivoId)?.saidas).toBe(400);
     });
 
-    test("sem campo direto e sem baixa cai na chave null (Não classificado)", async () => {
+    test("sem rateio próprio e sem baixa cai na chave null (Não classificado)", async () => {
       await prisma.lancamentoBancario.create({
         data: {
           filialId: fixture.filialId,
@@ -545,7 +543,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
         contaBancariaId: fixture.contaBancariaId,
       });
       await aprovarBaixa(fixture.sessaoAdmin, baixa.id);
-      // Simula dado histórico: sem a safra direta no lançamento, só o vínculo via baixa.
+      // O lançamento da baixa não tem rateio próprio: vale o do título.
       await prisma.lancamentoBancario.updateMany({
         where: { baixaId: baixa.id },
         data: { conciliado: true },

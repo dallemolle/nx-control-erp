@@ -4,7 +4,7 @@ import { diferencaDoGrupo } from "@/lib/conciliacaoGrupo";
 import { formatarMoeda } from "@/lib/formatacao";
 import { garantirComprovanteValido } from "@/server/services/classificacaoFiscal";
 import { validarReferenciasDoLancamento } from "@/server/services/referenciasDoLancamento";
-import { idUnico, type RateioPorDimensao } from "@/lib/financeiro/rateio";
+import type { RateioPorDimensao } from "@/lib/financeiro/rateio";
 import { gravarRateioDoLancamento } from "@/server/services/rateio";
 import { prisma } from "@/server/db/client";
 import { requirePermission, requireAlteracaoFilial } from "@/server/auth/permissions";
@@ -513,7 +513,7 @@ export type DadosLancamentoAvulso = {
 
 /**
  * Valida categoria, rateio e comprovante e devolve os campos prontos para o `create` mais o rateio, que é gravado
- * à parte (as colunas antigas das dimensões seguem gravadas com o rateio de uma linha de 100%, até a Tarefa 10).
+ * à parte.
  */
 async function prepararLancamentoAvulso(filialId: string, dados: DadosLancamentoAvulso) {
   await validarReferenciasDoLancamento(filialId, {
@@ -527,10 +527,6 @@ async function prepararLancamentoAvulso(filialId: string, dados: DadosLancamento
     campos: {
       descricao: dados.descricao,
       categoriaFinanceiraId: dados.categoriaFinanceiraId,
-      centroCustoId: idUnico(dados.rateio.CENTRO_CUSTO),
-      centroLucroId: idUnico(dados.rateio.CENTRO_LUCRO),
-      safraId: idUnico(dados.rateio.SAFRA),
-      projetoId: idUnico(dados.rateio.PROJETO),
       classificacaoFiscal,
       tipoComprovante,
     },

@@ -12,7 +12,7 @@ import {
 import type { SessaoAtiva } from "@/server/auth/sessao";
 import { garantirSemBaixaPendente } from "./baixa";
 import { validarReferenciasDoLancamento } from "./referenciasDoLancamento";
-import { idUnico, type RateioPorDimensao } from "@/lib/financeiro/rateio";
+import type { RateioPorDimensao } from "@/lib/financeiro/rateio";
 import { rateioDosDados } from "@/lib/schemas/rateio";
 import { gravarRateioDoTitulo, rateioDasLinhas, SELECT_RATEIO, textosDoRateio } from "./rateio";
 import {
@@ -78,16 +78,6 @@ function camposNormalizados(tipo: TipoTitulo, dados: TituloHeaderFormValues) {
     categoriaFinanceiraId: dados.categoriaFinanceiraId,
     contaBancariaId: normalizarOpcional(dados.contaBancariaId),
     formaPagamento: normalizarOpcional(dados.formaPagamento),
-  };
-}
-
-/** Colunas antigas das dimensões (escrita de compatibilidade até a Tarefa 10): só o rateio de uma linha de 100%. */
-function colunasDasDimensoes(rateio: RateioPorDimensao) {
-  return {
-    centroCustoId: idUnico(rateio.CENTRO_CUSTO),
-    centroLucroId: idUnico(rateio.CENTRO_LUCRO),
-    safraId: idUnico(rateio.SAFRA),
-    projetoId: idUnico(rateio.PROJETO),
   };
 }
 
@@ -438,7 +428,6 @@ export async function criarTituloInterno(
       filialId: sessao.filialId,
       tipo,
       ...camposNormalizados(tipo, dados),
-      ...colunasDasDimensoes(rateio),
       ...fiscais,
       parcelas: {
         create: dados.parcelas.map((parcela) => ({
@@ -536,7 +525,7 @@ export async function atualizarTitulo(sessao: SessaoAtiva, id: string, dados: Ti
   return prisma.$transaction(async (tx) => {
     const titulo = await tx.titulo.update({
       where: { id },
-      data: { ...campos, ...colunasDasDimensoes(rateio), ...fiscais },
+      data: { ...campos, ...fiscais },
     });
     await gravarRateioDoTitulo(tx, id, rateio);
     // Textos do rateio (nomes legíveis) para o diff da auditoria; o anterior é lido antes da troca das linhas.

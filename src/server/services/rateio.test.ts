@@ -155,6 +155,6 @@ describe("rateio no servidor", () => {
     );
     const linhas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lanc.id }, select: SELECT_RATEIO });
     expect(rateioDasLinhas(linhas).CENTRO_CUSTO).toHaveLength(2);
-    expect(rateioDasLinhas(linhas).CENTRO_CUSTO.map((l) => l.percentual).sort()).toEqual([25, 75]);
+    expect(rateioDasLinhas(linhas).CENTRO_CUSTO.map((l) => l.percentual).sort((a, b) => a - b)).toEqual([25, 75]);
   });
 });

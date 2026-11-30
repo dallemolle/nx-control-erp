@@ -22,8 +22,7 @@ import {
   type Paginacao,
 } from "@/server/services/paginacao";
 import { validarReferenciasDoLancamento } from "@/server/services/referenciasDoLancamento";
-import { idUnico, textoDoRateio, type RateioPorDimensao } from "@/lib/financeiro/rateio";
-
+import { textoDoRateio, type RateioPorDimensao } from "@/lib/financeiro/rateio";
 import {
   gravarRateioDoLancamento,
   rateioDasLinhas,
@@ -61,16 +60,6 @@ const MSG_MANUAL_CONCILIADO_EDITAR =
 /** O formulário manda só o dia (meia-noite UTC); a linha do extrato pode ter hora. */
 function mesmoDiaUtc(a: Date, b: Date): boolean {
   return a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
-}
-
-/** Colunas antigas das dimensões (escrita de compatibilidade até a Tarefa 10): só o rateio de uma linha de 100%. */
-function colunasDasDimensoes(rateio: RateioPorDimensao) {
-  return {
-    centroCustoId: idUnico(rateio.CENTRO_CUSTO),
-    centroLucroId: idUnico(rateio.CENTRO_LUCRO),
-    safraId: idUnico(rateio.SAFRA),
-    projetoId: idUnico(rateio.PROJETO),
-  };
 }
 
 /** Campos que a correção pode mudar, no formato gravado na auditoria (o rateio entra como texto legível). */
@@ -329,7 +318,7 @@ export async function criarLancamentoManual(sessao: SessaoAtiva, dados: Lancamen
 
   const lancamento = await prisma.$transaction(async (tx) => {
     const criado = await tx.lancamentoBancario.create({
-      data: { ...dadosNormalizados, ...colunasDasDimensoes(rateio) },
+      data: dadosNormalizados,
     });
     await gravarRateioDoLancamento(tx, criado.id, rateio);
     return criado;
@@ -458,7 +447,6 @@ export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, da
   const novo = {
     descricao: dados.descricao,
     categoriaFinanceiraId,
-    ...colunasDasDimensoes(rateio),
     classificacaoFiscal,
     tipoComprovante,
     numeroComprovante: normalizarOpcional(dados.numeroComprovante),

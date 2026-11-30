@@ -73,6 +73,7 @@ export default async function TesourariaPage({
   };
 
   // O lado de uma transferência que ficou em outra página só completa o par; não entra na tabela.
+  const resumosDasDimensoes = new Map(lancamentos.map((l) => [l.id, resumoDasDimensoes(l.rateioTextos)]));
   const editaveis = podeEscrever ? montarEditaveis([...lancamentos, ...outrosLados]) : {};
   // Fora das listas ativas só fica o inativo que a linha já usa: vai marcado.
   const porId = (lista: readonly { id: string; nome: string }[], id: string | null, inativo = "inativo") => {
@@ -219,8 +220,8 @@ export default async function TesourariaPage({
                 </TableCell>
                 <TableCell>
                   {lancamento.descricao}
-                  {resumoDasDimensoes(lancamento.rateioTextos) ? (
-                    <p className="text-xs text-muted-foreground">{resumoDasDimensoes(lancamento.rateioTextos)}</p>
+                  {resumosDasDimensoes.get(lancamento.id) ? (
+                    <p className="text-xs text-muted-foreground">{resumosDasDimensoes.get(lancamento.id)}</p>
                   ) : null}
                 </TableCell>
                 {podeEscrever ? (

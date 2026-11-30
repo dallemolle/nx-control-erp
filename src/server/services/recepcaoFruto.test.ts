@@ -227,8 +227,6 @@ describe("recepção de fruto", () => {
     expect(linhas).toHaveLength(1);
     expect(linhas[0]).toMatchObject({ dimensao: "SAFRA", safraId: safra.id });
     expect(Number(linhas[0].percentual)).toBe(100);
-    const titulo = await prisma.titulo.findUniqueOrThrow({ where: { id: r.tituloId! } });
-    expect(titulo.safraId).toBe(safra.id);
   });
 
   test("descarte igual ao bruto é recusado e nada é gravado", async () => {

@@ -34,9 +34,10 @@ import {
 import { criarTituloInterno } from "./titulo";
 
 /** Títulos de venda e de taxa não têm dimensões. */
-const SEM_RATEIO = { rateioCentroCusto: [], rateioCentroLucro: [], rateioSafra: [], rateioProjeto: [] };
 import { efetivarBaixa } from "./baixa";
 import { condicoesDaOperadora } from "./operadoraCartao";
+
+const SEM_RATEIO = { rateioCentroCusto: [], rateioCentroLucro: [], rateioSafra: [], rateioProjeto: [] };
 
 /** Venda na maquininha (D-37): operadora, modalidade, parcelas e condição usadas no pedido. */
 type VendaNaMaquininha = {
