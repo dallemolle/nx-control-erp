@@ -75,21 +75,27 @@ export function CamposLancamentoAvulso({
         opcoes={categorias}
       />
       <SelectOpcional
-        id={id("centroCustoId")}
-        name="centroCustoId"
+        id={id("rateioCentroCusto")}
+        name="rateioCentroCusto"
         rotulo="Centro de custo"
         rotuloVazio="Nenhum"
         opcoes={centrosCusto}
       />
       <SelectOpcional
-        id={id("centroLucroId")}
-        name="centroLucroId"
+        id={id("rateioCentroLucro")}
+        name="rateioCentroLucro"
         rotulo="Centro de lucro"
         rotuloVazio="Nenhum"
         opcoes={centrosLucro}
       />
-      <SelectOpcional id={id("safraId")} name="safraId" rotulo="Safra" rotuloVazio="Nenhuma" opcoes={safras} />
-      <SelectOpcional id={id("projetoId")} name="projetoId" rotulo="Projeto" rotuloVazio="Nenhum" opcoes={projetos} />
+      <SelectOpcional id={id("rateioSafra")} name="rateioSafra" rotulo="Safra" rotuloVazio="Nenhuma" opcoes={safras} />
+      <SelectOpcional
+        id={id("rateioProjeto")}
+        name="rateioProjeto"
+        rotulo="Projeto"
+        rotuloVazio="Nenhum"
+        opcoes={projetos}
+      />
     </>
   );
 }

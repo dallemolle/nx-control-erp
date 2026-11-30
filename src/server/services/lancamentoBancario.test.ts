@@ -17,6 +17,7 @@ import {
   LANCAMENTOS_POR_PAGINA,
 } from "./lancamentoBancario";
 import { ErroClassificacaoFiscal } from "./classificacaoFiscal";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 
 describe("lancamentoBancario", () => {
   let fixture: FixtureFinanceiro; // perfil FINANCEIRO: só lancamento:ler
@@ -248,10 +249,10 @@ describe("dimensões analíticas em criarLancamentoManual", () => {
       valor: 80,
       descricao: "Compra de insumo",
       categoriaFinanceiraId: "__nenhum__",
-      centroCustoId,
-      centroLucroId,
-      safraId,
-      projetoId,
+      rateioCentroCusto: rateioUnico(centroCustoId),
+      rateioCentroLucro: rateioUnico(centroLucroId),
+      rateioSafra: rateioUnico(safraId),
+      rateioProjeto: rateioUnico(projetoId),
     });
 
     expect(lancamento.centroCustoId).toBe(centroCustoId);
@@ -291,7 +292,7 @@ describe("dimensões analíticas em criarLancamentoManual", () => {
           valor: 10,
           descricao: "Cross-tenant",
           categoriaFinanceiraId: "__nenhum__",
-          centroCustoId: centroCustoDeOutraFilial.id,
+          rateioCentroCusto: rateioUnico(centroCustoDeOutraFilial.id),
         }),
       ).rejects.toThrow(/não pertence à filial ativa/);
     } finally {
@@ -906,5 +907,193 @@ describe("lançamento com categoria inativa", () => {
     );
     const editado = await editarLancamentoManual(fx.sessao, lanc.id, { ...dados(categoria.id), descricao: "Venda do trator velho" });
     expect(editado.descricao).toBe("Venda do trator velho");
+  });
+});
+
+describe("rateio do lançamento", () => {
+  let fx: FixtureFinanceiro;
+  let contaCaixaId: string;
+  let safraA: string;
+  let safraB: string;
+
+  beforeAll(async () => {
+    fx = await criarFixtureFinanceiro("LBR", "TESOURARIA");
+    const caixa = await prisma.contaBancaria.create({
+      data: { filialId: fx.filialId, bancoId: fx.bancoId, agencia: "0000", conta: "caixa-lbr", tipo: "CAIXA", saldoInicial: 0 },
+    });
+    contaCaixaId = caixa.id;
+    const criarSafra = (nome: string) =>
+      prisma.safra.create({
+        data: {
+          filialId: fx.filialId,
+          nome,
+          dataInicio: new Date("2026-01-01"),
+          dataFim: new Date("2026-12-31"),
+        },
+      });
+    safraA = (await criarSafra("Soja 26")).id;
+    safraB = (await criarSafra("Milho 26")).id;
+  });
+
+  afterAll(async () => {
+    await limparFixtureFinanceiro(fx);
+  });
+
+  const SAFRA_70_30 = () => [
+    { id: safraA, percentual: 70 },
+    { id: safraB, percentual: 30 },
+  ];
+
+  function dados(overrides: Partial<Parameters<typeof criarLancamentoManual>[1]> = {}) {
+    return {
+      contaBancariaId: fx.contaBancariaId,
+      data: new Date("2026-11-20T00:00:00Z"),
+      tipo: "SAIDA" as const,
+      valor: 300,
+      descricao: "Insumos",
+      categoriaFinanceiraId: "__nenhum__",
+      ...overrides,
+    };
+  }
+
+  test("safra 70/30 grava duas linhas, audita o texto e não preenche a coluna antiga", async () => {
+    const lanc = await criarLancamentoManual(fx.sessao, dados({ rateioSafra: SAFRA_70_30() }));
+
+    const linhas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lanc.id } });
+    expect(linhas).toHaveLength(2);
+    expect(linhas.every((l) => l.dimensao === "SAFRA")).toBe(true);
+    expect(linhas.map((l) => Number(l.percentual)).sort()).toEqual([30, 70]);
+    expect(lanc.safraId).toBeNull();
+
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { entidadeId: lanc.id, acao: "CRIAR" } });
+    expect(log.valorNovo).toMatchObject({ rateioSafra: "Milho 26 30% · Soja 26 70%" });
+  });
+
+  test("rateio de uma linha de 100% também grava a coluna antiga", async () => {
+    const lanc = await criarLancamentoManual(fx.sessao, dados({ rateioSafra: rateioUnico(safraA) }));
+    expect(lanc.safraId).toBe(safraA);
+    expect(await prisma.rateioLancamento.count({ where: { lancamentoId: lanc.id } })).toBe(1);
+  });
+
+  test("soma diferente de 100 é recusada e nada é gravado", async () => {
+    const antes = await prisma.lancamentoBancario.count({ where: { filialId: fx.filialId } });
+    await expect(
+      criarLancamentoManual(
+        fx.sessao,
+        dados({
+          rateioSafra: [
+            { id: safraA, percentual: 70 },
+            { id: safraB, percentual: 20 },
+          ],
+        }),
+      ),
+    ).rejects.toThrow(/precisa dar 100,00%/);
+    expect(await prisma.lancamentoBancario.count({ where: { filialId: fx.filialId } })).toBe(antes);
+  });
+
+  test("editar lançamento ligado ao extrato só trocando o rateio passa e audita rateioSafra", async () => {
+    const lanc = await criarLancamentoManual(fx.sessao, dados({ rateioSafra: rateioUnico(safraA) }));
+    const grupo = await prisma.grupoConciliacao.create({
+      data: { filialId: fx.filialId, contaBancariaId: lanc.contaBancariaId, usuarioId: fx.usuarioId },
+    });
+    await prisma.lancamentoBancario.update({
+      where: { id: lanc.id },
+      data: { grupoConciliacaoId: grupo.id, conciliado: true },
+    });
+
+    const editado = await editarLancamentoManual(fx.sessao, lanc.id, dados({ rateioSafra: SAFRA_70_30() }));
+    expect(editado.grupoConciliacaoId).toBe(grupo.id);
+
+    const linhas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lanc.id } });
+    expect(linhas).toHaveLength(2);
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { entidadeId: lanc.id, acao: "EDITAR" } });
+    expect(log.valorAnterior).toMatchObject({ rateioSafra: "Soja 26" });
+    expect(log.valorNovo).toMatchObject({ rateioSafra: "Milho 26 30% · Soja 26 70%" });
+  });
+
+  test("perder a corrida da conciliação não troca o rateio", async () => {
+    const lanc = await criarLancamentoManual(fx.sessao, dados({ rateioSafra: rateioUnico(safraA) }));
+    const grupo = await prisma.grupoConciliacao.create({
+      data: { filialId: fx.filialId, contaBancariaId: lanc.contaBancariaId, usuarioId: fx.usuarioId },
+    });
+    // Entre a leitura e a gravação alguém concilia o lançamento: o grupo lido (nenhum) já não vale.
+    const original = prisma.lancamentoBancario.findFirst.bind(prisma.lancamentoBancario);
+    const espiao = vi.spyOn(prisma.lancamentoBancario, "findFirst").mockImplementationOnce(((args: never) =>
+      original(args).then(async (l) => {
+        await prisma.lancamentoBancario.update({ where: { id: lanc.id }, data: { grupoConciliacaoId: grupo.id } });
+        return l;
+      })) as never);
+    try {
+      await expect(editarLancamentoManual(fx.sessao, lanc.id, dados({ rateioSafra: SAFRA_70_30() }))).rejects.toThrow(
+        /conciliado ou desconciliado agora há pouco/,
+      );
+    } finally {
+      espiao.mockRestore();
+    }
+    const linhas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lanc.id } });
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].safraId).toBe(safraA);
+  });
+
+  test("transferência não grava rateio", async () => {
+    const { saida, entrada } = await criarTransferencia(fx.sessao, {
+      contaOrigemId: fx.contaBancariaId,
+      contaDestinoId: contaCaixaId,
+      data: new Date("2026-11-20T00:00:00Z"),
+      valor: 50,
+      descricao: "Saque",
+    });
+    expect(await prisma.rateioLancamento.count({ where: { lancamentoId: { in: [saida.id, entrada.id] } } })).toBe(0);
+  });
+
+  test("a lista traz o rateio do próprio lançamento manual e o do título no lançamento de baixa", async () => {
+    const manual = await criarLancamentoManual(fx.sessao, dados({ rateioSafra: SAFRA_70_30() }));
+    const titulo = await prisma.titulo.create({
+      data: {
+        filialId: fx.filialId,
+        tipo: "PAGAR",
+        fornecedorId: fx.fornecedorId,
+        categoriaFinanceiraId: fx.categoriaFinanceiraId,
+        documento: "LBR-BAIXA",
+        dataEmissao: new Date(),
+        dataCompetencia: new Date(),
+        parcelas: {
+          create: { numero: 1, dataVencimento: new Date(), valorOriginal: 100, valorAtualizado: 100, status: "PAGO" },
+        },
+        rateios: { create: [{ dimensao: "SAFRA", safraId: safraB, percentual: 100 }] },
+      },
+      include: { parcelas: true },
+    });
+    const baixa = await prisma.baixa.create({
+      data: {
+        parcelaId: titulo.parcelas[0].id,
+        data: new Date(),
+        valorPago: 100,
+        contaBancariaId: fx.contaBancariaId,
+        usuarioId: fx.usuarioId,
+        statusAprovacao: "APROVADO",
+      },
+    });
+    const doTitulo = await prisma.lancamentoBancario.create({
+      data: {
+        filialId: fx.filialId,
+        contaBancariaId: fx.contaBancariaId,
+        data: new Date("2026-11-21T00:00:00Z"),
+        tipo: "SAIDA",
+        valor: 100,
+        descricao: "Baixa LBR",
+        origem: "BAIXA",
+        baixaId: baixa.id,
+        usuarioId: fx.usuarioId,
+      },
+    });
+
+    const { lancamentos } = await listarLancamentosDaPagina(fx.filialId, {}, 1);
+    const lidoManual = lancamentos.find((l) => l.id === manual.id)!;
+    expect(lidoManual.rateio.SAFRA.map((l) => l.percentual).sort()).toEqual([30, 70]);
+    expect(lidoManual.rateioTextos.rateioSafra).toBe("Milho 26 30% · Soja 26 70%");
+    const lidoBaixa = lancamentos.find((l) => l.id === doTitulo.id)!;
+    expect(lidoBaixa.rateio.SAFRA).toEqual([{ id: safraB, percentual: 100 }]);
+    expect(lidoBaixa.rateioTextos.rateioSafra).toBe("Milho 26");
   });
 });

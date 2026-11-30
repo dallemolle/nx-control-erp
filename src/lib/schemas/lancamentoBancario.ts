@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CLASSIFICACAO_FISCAL, TIPO_COMPROVANTE, TIPO_LANCAMENTO, SEM_VALOR } from "./enums";
 import { grupoDoComprovante } from "@/lib/classificacaoFiscal";
+import { camposRateio, rateioDosDados } from "./rateio";
 
 /** Classificação + comprovante de um lançamento avulso (manual ou criado na conciliação). */
 export const camposClassificacaoLancamento = {
@@ -34,10 +35,7 @@ export const lancamentoManualSchema = z
     valor: z.coerce.number().positive("Informe um valor maior que zero"),
     descricao: z.string().trim().min(2, "Informe uma descrição"),
     categoriaFinanceiraId: z.string().trim().optional().or(z.literal(SEM_VALOR)),
-    centroCustoId: z.string().trim().optional().or(z.literal(SEM_VALOR)),
-    centroLucroId: z.string().trim().optional().or(z.literal(SEM_VALOR)),
-    safraId: z.string().trim().optional().or(z.literal(SEM_VALOR)),
-    projetoId: z.string().trim().optional().or(z.literal(SEM_VALOR)),
+    ...camposRateio,
     ...camposClassificacaoLancamento,
   })
   .superRefine(refinarComprovanteDoLancamento);
@@ -63,3 +61,17 @@ export const saldoBancarioSchema = z.object({
   saldo: z.coerce.number(),
 });
 export type SaldoBancarioFormValues = z.infer<typeof saldoBancarioSchema>;
+
+/** O que os serviços aceitam: o rateio de cada dimensão pode faltar (= sem rateio). */
+export type LancamentoManualEntrada = Omit<LancamentoManualFormValues, keyof typeof camposRateio> &
+  Partial<Pick<LancamentoManualFormValues, keyof typeof camposRateio>>;
+
+/** Rateio de uma entrada de serviço: dimensão ausente = sem rateio. */
+export function rateioDaEntrada(dados: Partial<Pick<LancamentoManualFormValues, keyof typeof camposRateio>>) {
+  return rateioDosDados({
+    rateioCentroCusto: dados.rateioCentroCusto ?? [],
+    rateioCentroLucro: dados.rateioCentroLucro ?? [],
+    rateioSafra: dados.rateioSafra ?? [],
+    rateioProjeto: dados.rateioProjeto ?? [],
+  });
+}

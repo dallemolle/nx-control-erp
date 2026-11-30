@@ -4,7 +4,8 @@ import { diferencaDoGrupo } from "@/lib/conciliacaoGrupo";
 import { formatarMoeda } from "@/lib/formatacao";
 import { garantirComprovanteValido } from "@/server/services/classificacaoFiscal";
 import { validarReferenciasDoLancamento } from "@/server/services/referenciasDoLancamento";
-import { rateioUnico } from "@/lib/financeiro/rateio";
+import { idUnico, type RateioPorDimensao } from "@/lib/financeiro/rateio";
+import { gravarRateioDoLancamento } from "@/server/services/rateio";
 import { prisma } from "@/server/db/client";
 import { requirePermission, requireAlteracaoFilial } from "@/server/auth/permissions";
 import { registrarAuditoria } from "@/server/audit/registrar";
@@ -503,39 +504,37 @@ export async function desconciliar(sessao: SessaoAtiva, linhaExtratoId: string):
 /** Dados de um lançamento avulso criado na conciliação (a partir da linha ou da diferença do grupo). */
 export type DadosLancamentoAvulso = {
   categoriaFinanceiraId: string | null;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
+  rateio: RateioPorDimensao;
   descricao: string;
   /** Omitida = FISCAL (tarifas, IOF e rendimentos são documentos bancários). */
   classificacaoFiscal?: ClassificacaoFiscal;
   tipoComprovante?: TipoComprovante | null;
 };
 
-/** Valida categoria, dimensões e comprovante e devolve os campos prontos para o `create`. */
+/**
+ * Valida categoria, rateio e comprovante e devolve os campos prontos para o `create` mais o rateio, que é gravado
+ * à parte (as colunas antigas das dimensões seguem gravadas com o rateio de uma linha de 100%, até a Tarefa 10).
+ */
 async function prepararLancamentoAvulso(filialId: string, dados: DadosLancamentoAvulso) {
   await validarReferenciasDoLancamento(filialId, {
     categoriaFinanceiraId: dados.categoriaFinanceiraId,
-    rateio: {
-      CENTRO_CUSTO: rateioUnico(dados.centroCustoId),
-      CENTRO_LUCRO: rateioUnico(dados.centroLucroId),
-      SAFRA: rateioUnico(dados.safraId),
-      PROJETO: rateioUnico(dados.projetoId),
-    },
+    rateio: dados.rateio,
   });
   const classificacaoFiscal = dados.classificacaoFiscal ?? "FISCAL";
   const tipoComprovante = dados.tipoComprovante ?? null;
   garantirComprovanteValido({ classificacaoFiscal, tipoComprovante });
   return {
-    descricao: dados.descricao,
-    categoriaFinanceiraId: dados.categoriaFinanceiraId,
-    centroCustoId: dados.centroCustoId,
-    centroLucroId: dados.centroLucroId,
-    safraId: dados.safraId,
-    projetoId: dados.projetoId,
-    classificacaoFiscal,
-    tipoComprovante,
+    campos: {
+      descricao: dados.descricao,
+      categoriaFinanceiraId: dados.categoriaFinanceiraId,
+      centroCustoId: idUnico(dados.rateio.CENTRO_CUSTO),
+      centroLucroId: idUnico(dados.rateio.CENTRO_LUCRO),
+      safraId: idUnico(dados.rateio.SAFRA),
+      projetoId: idUnico(dados.rateio.PROJETO),
+      classificacaoFiscal,
+      tipoComprovante,
+    },
+    rateio: dados.rateio,
   };
 }
 
@@ -558,7 +557,7 @@ export async function criarLancamentoDaLinha(
     throw new Error("Esta linha já está conciliada");
   }
 
-  const campos = await prepararLancamentoAvulso(sessao.filialId, dados);
+  const { campos, rateio } = await prepararLancamentoAvulso(sessao.filialId, dados);
 
   const lancamento = await prisma.$transaction(async (tx) => {
     const criado = await tx.lancamentoBancario.create({
@@ -574,6 +573,7 @@ export async function criarLancamentoDaLinha(
         conciliado: false,
       },
     });
+    await gravarRateioDoLancamento(tx, criado.id, rateio);
 
     await vincularEmGrupo(tx, {
       filialId: sessao.filialId,
@@ -657,12 +657,12 @@ export async function conciliarEmGrupo(
     lancamentos.map((l) => ({ valor: Number(l.valor), tipo: l.tipo })),
   );
 
-  let camposDiferenca: Awaited<ReturnType<typeof prepararLancamentoAvulso>> | null = null;
+  let diferencaPreparada: Awaited<ReturnType<typeof prepararLancamentoAvulso>> | null = null;
   if (entrada.lancamentoDiferenca) {
     if (diferenca === 0) {
       throw new Error("Não há diferença a lançar: as somas já batem");
     }
-    camposDiferenca = await prepararLancamentoAvulso(sessao.filialId, entrada.lancamentoDiferenca);
+    diferencaPreparada = await prepararLancamentoAvulso(sessao.filialId, entrada.lancamentoDiferenca);
   } else if (diferenca !== 0) {
     throw new Error(
       `A soma das linhas e dos lançamentos não bate (diferença de ${formatarMoeda(Math.abs(diferenca) / 100)})`,
@@ -673,10 +673,10 @@ export async function conciliarEmGrupo(
 
   const resultado = await prisma.$transaction(async (tx) => {
     let lancamentoDiferencaId: string | null = null;
-    if (camposDiferenca) {
+    if (diferencaPreparada) {
       const criado = await tx.lancamentoBancario.create({
         data: {
-          ...camposDiferenca,
+          ...diferencaPreparada.campos,
           filialId: sessao.filialId,
           contaBancariaId,
           data: dataDiferenca,
@@ -687,6 +687,7 @@ export async function conciliarEmGrupo(
           conciliado: false,
         },
       });
+      await gravarRateioDoLancamento(tx, criado.id, diferencaPreparada.rateio);
       lancamentoDiferencaId = criado.id;
     }
 

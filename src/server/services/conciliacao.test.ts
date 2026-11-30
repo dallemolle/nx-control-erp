@@ -6,6 +6,7 @@ import { PermissionError } from "@/server/auth/permissions";
 import { criarFixtureFinanceiro, limparFixtureFinanceiro, type FixtureFinanceiro } from "./financeiroTestFixtures";
 import { importarExtratoOfx } from "./conciliacao";
 import { reconciliarPendentes } from "./conciliacao";
+import { rateioUnico, rateioVazio } from "@/lib/financeiro/rateio";
 
 const LINHA_BASE = { data: new Date("2026-08-15T00:00:00Z"), valor: 150, tipo: "SAIDA" as const };
 
@@ -697,10 +698,7 @@ describe("criarLancamentoDaLinha", () => {
     const lancamento = await criarLancamentoDaLinha(fixture.sessao, linha.id, {
       descricao: "Tarifa bancária (criada via conciliação)",
       categoriaFinanceiraId: null,
-      centroCustoId: null,
-      centroLucroId: null,
-      safraId: null,
-      projetoId: null,
+      rateio: rateioVazio(),
     });
 
     expect(lancamento.conciliado).toBe(true);
@@ -727,10 +725,7 @@ describe("criarLancamentoDaLinha", () => {
     const lancamento = await criarLancamentoDaLinha(fixture.sessao, linha.id, {
       descricao: "Pagamento ao produtor (sem nota)",
       categoriaFinanceiraId: null,
-      centroCustoId: null,
-      centroLucroId: null,
-      safraId: null,
-      projetoId: null,
+      rateio: rateioVazio(),
       classificacaoFiscal: "GERENCIAL",
       tipoComprovante: "RECIBO",
     });
@@ -770,16 +765,56 @@ describe("criarLancamentoDaLinha", () => {
     const lancamento = await criarLancamentoDaLinha(fixture.sessao, linha.id, {
       descricao: "Tarifa com dimensões",
       categoriaFinanceiraId: null,
-      centroCustoId: centroCusto.id,
-      centroLucroId: centroLucro.id,
-      safraId: safra.id,
-      projetoId: projeto.id,
+      rateio: {
+        CENTRO_CUSTO: rateioUnico(centroCusto.id),
+        CENTRO_LUCRO: rateioUnico(centroLucro.id),
+        SAFRA: rateioUnico(safra.id),
+        PROJETO: rateioUnico(projeto.id),
+      },
     });
 
+    // Compatibilidade até a Tarefa 10: as colunas antigas seguem gravadas.
     expect(lancamento.centroCustoId).toBe(centroCusto.id);
     expect(lancamento.centroLucroId).toBe(centroLucro.id);
     expect(lancamento.safraId).toBe(safra.id);
     expect(lancamento.projetoId).toBe(projeto.id);
+    const linhasGravadas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lancamento.id } });
+    expect(linhasGravadas.map((l) => l.dimensao).sort()).toEqual(["CENTRO_CUSTO", "CENTRO_LUCRO", "PROJETO", "SAFRA"]);
+  });
+
+  test("avulso com centro de custo 50/50 grava duas linhas de rateio", async () => {
+    const a = await prisma.centroCusto.create({
+      data: { filialId: fixture.filialId, nome: "Rateio A", codigo: "RTA" },
+    });
+    const b = await prisma.centroCusto.create({
+      data: { filialId: fixture.filialId, nome: "Rateio B", codigo: "RTB" },
+    });
+    const extrato = await importarExtratoOfx(
+      fixture.sessao,
+      fixture.contaBancariaId,
+      arquivoOfx(OFX_DUAS_TRANSACOES("CRIA-RAT-1", "CRIA-RAT-2")),
+    );
+    const linha = await prisma.linhaExtrato.findFirstOrThrow({
+      where: { extratoImportadoId: extrato.id, identificadorBancario: "CRIA-RAT-1" },
+    });
+
+    const lancamento = await criarLancamentoDaLinha(fixture.sessao, linha.id, {
+      descricao: "Tarifa rateada",
+      categoriaFinanceiraId: null,
+      rateio: {
+        ...rateioVazio(),
+        CENTRO_CUSTO: [
+          { id: a.id, percentual: 50 },
+          { id: b.id, percentual: 50 },
+        ],
+      },
+    });
+
+    const linhasGravadas = await prisma.rateioLancamento.findMany({ where: { lancamentoId: lancamento.id } });
+    expect(linhasGravadas).toHaveLength(2);
+    expect(linhasGravadas.every((l) => l.dimensao === "CENTRO_CUSTO" && Number(l.percentual) === 50)).toBe(true);
+    // Rateio de mais de uma linha não cabe na coluna antiga.
+    expect(lancamento.centroCustoId).toBeNull();
   });
 
   test("recusa categoria financeira de outra filial e não concilia a linha", async () => {
@@ -798,10 +833,7 @@ describe("criarLancamentoDaLinha", () => {
         criarLancamentoDaLinha(fixture.sessao, linha.id, {
           descricao: "Categoria de outra filial",
           categoriaFinanceiraId: outra.categoriaFinanceiraId,
-          centroCustoId: null,
-          centroLucroId: null,
-          safraId: null,
-          projetoId: null,
+          rateio: rateioVazio(),
         }),
       ).rejects.toThrow(/Categoria financeira não pertence à filial ativa/);
 
@@ -828,10 +860,7 @@ describe("criarLancamentoDaLinha", () => {
         criarLancamentoDaLinha(fixtureFinanceiro.sessao, linha.id, {
           descricao: "X",
           categoriaFinanceiraId: null,
-          centroCustoId: null,
-          centroLucroId: null,
-          safraId: null,
-          projetoId: null,
+          rateio: rateioVazio(),
         }),
       ).rejects.toThrow(PermissionError);
     } finally {
@@ -897,10 +926,7 @@ describe("conciliarEmGrupo", () => {
 
   const SEM_DIMENSOES = {
     categoriaFinanceiraId: null,
-    centroCustoId: null,
-    centroLucroId: null,
-    safraId: null,
-    projetoId: null,
+    rateio: rateioVazio(),
   };
 
   test("N:1 — um PIX quita duas parcelas", async () => {
@@ -1203,10 +1229,7 @@ describe("buscarCandidatosParaGrupo", () => {
     await criarLancamentoDaLinha(fixture.sessao, linha.id, {
       descricao: "Criado",
       categoriaFinanceiraId: null,
-      centroCustoId: null,
-      centroLucroId: null,
-      safraId: null,
-      projetoId: null,
+      rateio: rateioVazio(),
     });
 
     await expect(buscarCandidatosParaGrupo(fixture.sessao, linha.id)).rejects.toThrow(/já está conciliada/);

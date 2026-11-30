@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { formatarMoeda } from "./formatacao";
+import { rateioVazio } from "./financeiro/rateio";
 import {
   foraDaBase,
   juntarOpcoes,
@@ -17,8 +18,8 @@ function lanc(over: Partial<LancamentoDaLista>): LancamentoDaLista {
   return {
     id: "l1", contaBancariaId: "banco", contaBancaria: BANCO, tipo: "SAIDA",
     data: new Date("2026-11-20T00:00:00Z"), valor: "459", descricao: "Tarifa", origem: "MANUAL",
-    transferenciaId: null, grupoConciliacaoId: null, categoriaFinanceiraId: "cat", centroCustoId: null,
-    centroLucroId: null, safraId: null, projetoId: null, classificacaoFiscal: "FISCAL",
+    transferenciaId: null, grupoConciliacaoId: null, categoriaFinanceiraId: "cat", rateio: rateioVazio(),
+    classificacaoFiscal: "FISCAL",
     tipoComprovante: null, numeroComprovante: null, ...over,
   };
 }

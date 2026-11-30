@@ -1,5 +1,6 @@
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
+import type { RateioPorDimensao } from "@/lib/financeiro/rateio";
 
 /** O que a lista da Tesouraria já carrega de cada lançamento (`listarLancamentos`). */
 export type LancamentoDaLista = {
@@ -14,10 +15,8 @@ export type LancamentoDaLista = {
   transferenciaId: string | null;
   grupoConciliacaoId: string | null;
   categoriaFinanceiraId: string | null;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
+  /** Do próprio lançamento; no de baixa, o do título. */
+  rateio: RateioPorDimensao;
   classificacaoFiscal: "FISCAL" | "GERENCIAL" | null;
   tipoComprovante: string | null;
   numeroComprovante: string | null;
@@ -33,10 +32,7 @@ export type LancamentoEditavel = {
   valor: string;
   descricao: string;
   categoriaFinanceiraId: string | null;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
+  rateio: RateioPorDimensao;
   classificacaoFiscal: "FISCAL" | "GERENCIAL";
   tipoComprovante: string | null;
   numeroComprovante: string | null;
@@ -96,10 +92,7 @@ export function montarEditaveis(lancamentos: readonly LancamentoDaLista[]): Reco
         valor: valorDoCampo(l.valor),
         descricao: l.descricao,
         categoriaFinanceiraId: l.categoriaFinanceiraId,
-        centroCustoId: l.centroCustoId,
-        centroLucroId: l.centroLucroId,
-        safraId: l.safraId,
-        projetoId: l.projetoId,
+        rateio: l.rateio,
         classificacaoFiscal: l.classificacaoFiscal ?? "FISCAL",
         tipoComprovante: l.tipoComprovante,
         numeroComprovante: l.numeroComprovante,

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SEM_VALOR } from "@/lib/schemas/enums";
+import { idUnico, type DimensaoRateio } from "@/lib/financeiro/rateio";
 import type { LancamentoEditavel } from "@/lib/lancamentoEditavel";
 import { criarLancamentoManualAction, editarLancamentoManualAction, type FormState } from "./actions";
 import { CamposClassificacaoLancamento } from "../../_shared/campos-classificacao-lancamento";
@@ -40,6 +41,8 @@ export function LancamentoDialogForm({
 }) {
   const editando = lancamento !== undefined;
   const travado = lancamento?.ligadoAoExtrato ?? false;
+  /** Só o rateio de uma linha de 100% cabe no select; o editor de várias linhas vem na tela do rateio (Tarefa 9). */
+  const unico = (dimensao: DimensaoRateio) => (lancamento ? idUnico(lancamento.rateio[dimensao]) : null) ?? SEM_VALOR;
   const { aberto, setAberto, state, formAction, pendente } = useAcaoDoDialogo(
     editando ? editarLancamentoManualAction : criarLancamentoManualAction,
     ESTADO_INICIAL,
@@ -160,9 +163,9 @@ export function LancamentoDialogForm({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="centroCustoId">Centro de custo</Label>
-            <Select name="centroCustoId" defaultValue={lancamento?.centroCustoId ?? SEM_VALOR}>
-              <SelectTrigger id="centroCustoId" className="w-full">
+            <Label htmlFor="rateioCentroCusto">Centro de custo</Label>
+            <Select name="rateioCentroCusto" defaultValue={unico("CENTRO_CUSTO")}>
+              <SelectTrigger id="rateioCentroCusto" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -176,9 +179,9 @@ export function LancamentoDialogForm({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="centroLucroId">Centro de lucro</Label>
-            <Select name="centroLucroId" defaultValue={lancamento?.centroLucroId ?? SEM_VALOR}>
-              <SelectTrigger id="centroLucroId" className="w-full">
+            <Label htmlFor="rateioCentroLucro">Centro de lucro</Label>
+            <Select name="rateioCentroLucro" defaultValue={unico("CENTRO_LUCRO")}>
+              <SelectTrigger id="rateioCentroLucro" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -192,9 +195,9 @@ export function LancamentoDialogForm({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="safraId">Safra</Label>
-            <Select name="safraId" defaultValue={lancamento?.safraId ?? SEM_VALOR}>
-              <SelectTrigger id="safraId" className="w-full">
+            <Label htmlFor="rateioSafra">Safra</Label>
+            <Select name="rateioSafra" defaultValue={unico("SAFRA")}>
+              <SelectTrigger id="rateioSafra" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -208,9 +211,9 @@ export function LancamentoDialogForm({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="projetoId">Projeto</Label>
-            <Select name="projetoId" defaultValue={lancamento?.projetoId ?? SEM_VALOR}>
-              <SelectTrigger id="projetoId" className="w-full">
+            <Label htmlFor="rateioProjeto">Projeto</Label>
+            <Select name="rateioProjeto" defaultValue={unico("PROJETO")}>
+              <SelectTrigger id="rateioProjeto" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
