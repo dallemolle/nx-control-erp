@@ -19,6 +19,12 @@ import { TituloDialogForm, paraInputDate, type TituloEditavel } from "./titulo-d
 import type { ParcelaParaBaixa } from "./baixa-dialog";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
+import {
+  dividirPorRateio,
+  formatarPercentualRateio,
+  type DimensaoRateio,
+  type RateioPorDimensao,
+} from "@/lib/financeiro/rateio";
 
 type ParcelaLinha = {
   id: string;
@@ -44,14 +50,11 @@ type TituloLinha = {
   dataCompetencia: Date;
   categoriaFinanceiraId: string;
   categoriaFinanceira: { nome: string };
-  centroCustoId: string | null;
-  centroCusto: { nome: string } | null;
-  centroLucroId: string | null;
-  centroLucro: { nome: string } | null;
-  safraId: string | null;
-  safra: { nome: string } | null;
-  projetoId: string | null;
-  projeto: { nome: string } | null;
+  rateio: RateioPorDimensao;
+  /** Texto de cada dimensão: "Lavoura", "Lavoura 50% · Pomar 50%" ou "" sem rateio. */
+  rateioTextos: Record<DimensaoRateio, string>;
+  /** Nome de cada valor do rateio, por id (para o detalhe com R$ por linha). */
+  rateioNomes: Record<string, string>;
   contaBancariaId: string | null;
   contaBancaria: { tipo: string; agencia: string; conta: string; banco: { nome: string } } | null;
   formaPagamento: string | null;
@@ -86,6 +89,29 @@ const VARIANTE_STATUS: Record<string, "default" | "secondary" | "destructive"> =
 /** Estados finais de parcela: não aceitam baixa, cancelamento nem troca de vencimento. */
 const STATUS_TERMINAIS = ["PAGO", "CANCELADO", "RENEGOCIADO"];
 
+/** Total do título em reais: soma das parcelas que ainda valem (cancelada e renegociada não contam). */
+function totalDoTitulo(titulo: TituloLinha): number {
+  const centavos = titulo.parcelas
+    .filter((p) => p.status !== "CANCELADO" && p.status !== "RENEGOCIADO")
+    .reduce((soma, p) => soma + Math.round(p.valorAtualizado * 100), 0);
+  return centavos / 100;
+}
+
+/** "Lavoura 50% (R$ 1.500,00) · Pomar 50% (R$ 1.500,00)"; um valor só: "Lavoura"; sem rateio: "—". */
+function detalheDoRateio(titulo: TituloLinha, dimensao: DimensaoRateio): string {
+  const linhas = titulo.rateio[dimensao];
+  if (linhas.length === 0) return "—";
+  if (linhas.length === 1) return titulo.rateioTextos[dimensao];
+  const partes = dividirPorRateio(Math.round(totalDoTitulo(titulo) * 100), linhas);
+  return linhas
+    .map(
+      (l) =>
+        `${titulo.rateioNomes[l.id] ?? l.id} ${formatarPercentualRateio(l.percentual)} ` +
+        `(${formatarMoeda((partes.get(l.id) ?? 0) / 100)})`,
+    )
+    .join(" · ");
+}
+
 function tituloParaFormulario(titulo: TituloLinha): TituloEditavel {
   return {
     id: titulo.id,
@@ -94,10 +120,8 @@ function tituloParaFormulario(titulo: TituloLinha): TituloEditavel {
     dataEmissao: paraInputDate(titulo.dataEmissao),
     dataCompetencia: paraInputDate(titulo.dataCompetencia),
     categoriaFinanceiraId: titulo.categoriaFinanceiraId,
-    centroCustoId: titulo.centroCustoId,
-    centroLucroId: titulo.centroLucroId,
-    safraId: titulo.safraId,
-    projetoId: titulo.projetoId,
+    rateio: titulo.rateio,
+    valorTotal: totalDoTitulo(titulo),
     contaBancariaId: titulo.contaBancariaId,
     formaPagamento: titulo.formaPagamento,
     classificacaoFiscal: titulo.classificacaoFiscal,
@@ -214,19 +238,19 @@ export function TituloTable({
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Centro de custo:</dt>
-                        <dd>{titulo.centroCusto?.nome ?? "—"}</dd>
+                        <dd>{detalheDoRateio(titulo, "CENTRO_CUSTO")}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Centro de lucro:</dt>
-                        <dd>{titulo.centroLucro?.nome ?? "—"}</dd>
+                        <dd>{detalheDoRateio(titulo, "CENTRO_LUCRO")}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Safra:</dt>
-                        <dd>{titulo.safra?.nome ?? "—"}</dd>
+                        <dd>{detalheDoRateio(titulo, "SAFRA")}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Projeto:</dt>
-                        <dd>{titulo.projeto?.nome ?? "—"}</dd>
+                        <dd>{detalheDoRateio(titulo, "PROJETO")}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Conta bancária:</dt>

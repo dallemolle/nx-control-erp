@@ -11,6 +11,7 @@ import {
   type LancamentoAvulsoFormValues,
 } from "@/lib/schemas/conciliacao";
 import { SEM_VALOR } from "@/lib/schemas/enums";
+import { rateioDosDados } from "@/lib/schemas/rateio";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
 
 export type FormState = { erro?: string; sucesso?: boolean };
@@ -36,10 +37,7 @@ function dadosDoLancamentoAvulso(dados: LancamentoAvulsoFormValues): conciliacao
   return {
     descricao: dados.descricao,
     categoriaFinanceiraId: semValor(dados.categoriaFinanceiraId),
-    centroCustoId: semValor(dados.centroCustoId),
-    centroLucroId: semValor(dados.centroLucroId),
-    safraId: semValor(dados.safraId),
-    projetoId: semValor(dados.projetoId),
+    rateio: rateioDosDados(dados),
     classificacaoFiscal: dados.classificacaoFiscal,
     tipoComprovante: semValor(dados.tipoComprovante) as conciliacaoService.DadosLancamentoAvulso["tipoComprovante"],
   };

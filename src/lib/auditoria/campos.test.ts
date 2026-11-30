@@ -22,7 +22,7 @@ const CAMPOS_CONHECIDOS: [string, string][] = [
   ...lista("ContaBancaria", "tipo,conta,moeda,agencia,bancoId,saldoInicial,ativo"),
   ...lista(
     "Titulo",
-    "tipo,parcelas,documento,classificacaoFiscal,fornecedorId,clienteId,dataEmissao,dataCompetencia,categoriaFinanceiraId,centroCustoId,centroLucroId,safraId,projetoId,contaBancariaId,formaPagamento,tipoComprovante,numeroDocumentoFiscal,serieDocumentoFiscal,chaveAcesso,dataEmissaoDocumentoFiscal,motivoSemDocumento,motivoReclassificacao",
+    "tipo,parcelas,documento,classificacaoFiscal,fornecedorId,clienteId,dataEmissao,dataCompetencia,categoriaFinanceiraId,centroCustoId,centroLucroId,safraId,projetoId,rateioCentroCusto,rateioCentroLucro,rateioSafra,rateioProjeto,contaBancariaId,formaPagamento,tipoComprovante,numeroDocumentoFiscal,serieDocumentoFiscal,chaveAcesso,dataEmissaoDocumentoFiscal,motivoSemDocumento,motivoReclassificacao",
   ),
   ...lista("Parcela", "status,dataVencimento,novasParcelas,data,baixaRecebimentoId,baixaTaxaId"),
   ...lista(

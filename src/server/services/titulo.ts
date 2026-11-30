@@ -11,7 +11,10 @@ import {
 } from "@/server/services/classificacaoFiscal";
 import type { SessaoAtiva } from "@/server/auth/sessao";
 import { garantirSemBaixaPendente } from "./baixa";
-import { validarReferenciasDoLancamento, type ReferenciasDoLancamento } from "./referenciasDoLancamento";
+import { validarReferenciasDoLancamento } from "./referenciasDoLancamento";
+import type { RateioPorDimensao } from "@/lib/financeiro/rateio";
+import { rateioDosDados } from "@/lib/schemas/rateio";
+import { gravarRateioDoTitulo, rateioDasLinhas, SELECT_RATEIO, textosDoRateio } from "./rateio";
 import {
   argumentosDeCursor,
   CursorInvalidoError,
@@ -73,10 +76,6 @@ function camposNormalizados(tipo: TipoTitulo, dados: TituloHeaderFormValues) {
     dataEmissao: dados.dataEmissao,
     dataCompetencia: dados.dataCompetencia,
     categoriaFinanceiraId: dados.categoriaFinanceiraId,
-    centroCustoId: normalizarOpcional(dados.centroCustoId),
-    centroLucroId: normalizarOpcional(dados.centroLucroId),
-    safraId: normalizarOpcional(dados.safraId),
-    projetoId: normalizarOpcional(dados.projetoId),
     contaBancariaId: normalizarOpcional(dados.contaBancariaId),
     formaPagamento: normalizarOpcional(dados.formaPagamento),
   };
@@ -155,8 +154,13 @@ export async function validarReferenciasDoTitulo(
   tipo: TipoTitulo,
   dados: TituloHeaderFormValues,
   db: ClientePrisma = prisma,
-  /** Na edição: a contraparte, a conta, a categoria e as dimensões que o título já tem (podem continuar mesmo inativas). */
-  atual: { contraparteId: string | null; contaBancariaId: string | null } & Partial<ReferenciasDoLancamento> = {
+  /** Na edição: a contraparte, a conta, a categoria e o rateio que o título já tem (podem continuar mesmo inativos). */
+  atual: {
+    contraparteId: string | null;
+    contaBancariaId: string | null;
+    categoriaFinanceiraId?: string | null;
+    rateio?: RateioPorDimensao;
+  } = {
     contraparteId: null,
     contaBancariaId: null,
   },
@@ -169,12 +173,15 @@ export async function validarReferenciasDoTitulo(
     filialId,
     {
       categoriaFinanceiraId: campos.categoriaFinanceiraId,
-      centroCustoId: campos.centroCustoId,
-      centroLucroId: campos.centroLucroId,
-      safraId: campos.safraId,
-      projetoId: campos.projetoId,
+      rateio: rateioDosDados(dados),
     },
-    { db, atual },
+    {
+      db,
+      atual: {
+        categoriaFinanceiraId: atual.categoriaFinanceiraId,
+        rateio: atual.rateio,
+      },
+    },
   );
   if (
     campos.contaBancariaId &&
@@ -224,10 +231,15 @@ const INCLUDE_LISTAGEM_TITULOS = {
   fornecedor: true,
   cliente: true,
   categoriaFinanceira: true,
-  centroCusto: true,
-  centroLucro: true,
-  safra: true,
-  projeto: true,
+  rateios: {
+    select: {
+      ...SELECT_RATEIO,
+      centroCusto: { select: { nome: true, codigo: true } },
+      centroLucro: { select: { nome: true, codigo: true } },
+      safra: { select: { nome: true } },
+      projeto: { select: { nome: true, codigo: true } },
+    },
+  },
   contaBancaria: { include: { banco: true } },
   parcelas: { include: { baixas: true }, orderBy: { numero: "asc" } },
 } satisfies Prisma.TituloInclude;
@@ -278,11 +290,14 @@ function whereListagemTitulos(
     ...(filtros.categoriaId && { categoriaFinanceiraId: filtros.categoriaId }),
     ...(filtros.contraparteId &&
       (tipo === "PAGAR" ? { fornecedorId: filtros.contraparteId } : { clienteId: filtros.contraparteId })),
-    ...(filtros.centroCustoId && { centroCustoId: filtros.centroCustoId }),
-    ...(filtros.centroLucroId && { centroLucroId: filtros.centroLucroId }),
-    ...(filtros.safraId && { safraId: filtros.safraId }),
-    ...(filtros.projetoId && { projetoId: filtros.projetoId }),
     ...(filtros.classificacao && { classificacaoFiscal: filtros.classificacao }),
+    // Uma condição por dimensão: duas dimensões filtradas juntas valem as duas (AND), não só a última.
+    AND: [
+      ...(filtros.centroCustoId ? [{ rateios: { some: { centroCustoId: filtros.centroCustoId } } }] : []),
+      ...(filtros.centroLucroId ? [{ rateios: { some: { centroLucroId: filtros.centroLucroId } } }] : []),
+      ...(filtros.safraId ? [{ rateios: { some: { safraId: filtros.safraId } } }] : []),
+      ...(filtros.projetoId ? [{ rateios: { some: { projetoId: filtros.projetoId } } }] : []),
+    ],
   };
 }
 
@@ -401,6 +416,7 @@ export async function criarTituloInterno(
   db: ClientePrisma,
 ) {
   const { classificacaoFiscalPadrao } = await validarReferenciasDoTitulo(sessao, tipo, dados, db);
+  const rateio = rateioDosDados(dados);
 
   const classificacaoFiscal = resolverClassificacao(dados.classificacaoFiscal || undefined, classificacaoFiscalPadrao);
   const fiscais = camposFiscaisNormalizados(dados, classificacaoFiscal);
@@ -424,6 +440,7 @@ export async function criarTituloInterno(
     },
     include: { parcelas: true },
   });
+  await gravarRateioDoTitulo(db, titulo.id, rateio);
 
   await registrarAuditoria(
     {
@@ -434,7 +451,13 @@ export async function criarTituloInterno(
       entidadeId: titulo.id,
       acao: "CRIAR",
       anterior: null,
-      novo: { tipo, documento: dados.documento, parcelas: titulo.parcelas.length, classificacaoFiscal },
+      novo: {
+        tipo,
+        documento: dados.documento,
+        parcelas: titulo.parcelas.length,
+        classificacaoFiscal,
+        ...(await textosDoRateio(db, rateio)),
+      },
     },
     db,
   );
@@ -448,14 +471,17 @@ export async function atualizarTitulo(sessao: SessaoAtiva, id: string, dados: Ti
 
   const anterior = await prisma.titulo.findUniqueOrThrow({ where: { id, filialId: sessao.filialId } });
 
+  const rateioAnterior = rateioDasLinhas(
+    await prisma.rateioTitulo.findMany({ where: { tituloId: id }, select: SELECT_RATEIO }),
+  );
+  const textosAnteriores = await textosDoRateio(prisma, rateioAnterior);
+  const rateio = rateioDosDados(dados);
+
   await validarReferenciasDoTitulo(sessao, anterior.tipo, dados, prisma, {
     contraparteId: anterior.fornecedorId ?? anterior.clienteId,
     contaBancariaId: anterior.contaBancariaId,
     categoriaFinanceiraId: anterior.categoriaFinanceiraId,
-    centroCustoId: anterior.centroCustoId,
-    centroLucroId: anterior.centroLucroId,
-    safraId: anterior.safraId,
-    projetoId: anterior.projetoId,
+    rateio: rateioAnterior,
   });
 
   const campos = camposNormalizados(anterior.tipo, dados);
@@ -497,7 +523,13 @@ export async function atualizarTitulo(sessao: SessaoAtiva, id: string, dados: Ti
     fiscais.numeroDocumentoFiscal !== anterior.numeroDocumentoFiscal;
 
   return prisma.$transaction(async (tx) => {
-    const titulo = await tx.titulo.update({ where: { id }, data: { ...campos, ...fiscais } });
+    const titulo = await tx.titulo.update({
+      where: { id },
+      data: { ...campos, ...fiscais },
+    });
+    await gravarRateioDoTitulo(tx, id, rateio);
+    // Textos do rateio (nomes legíveis) para o diff da auditoria; o anterior é lido antes da troca das linhas.
+    const textosNovos = await textosDoRateio(tx, rateio);
 
     // Lançamentos das baixas já aprovadas acompanham o título (cópia usada nos relatórios de realizado).
     if (mudouDadosDosLancamentos) {
@@ -529,10 +561,7 @@ export async function atualizarTitulo(sessao: SessaoAtiva, id: string, dados: Ti
           dataEmissao: anterior.dataEmissao,
           dataCompetencia: anterior.dataCompetencia,
           categoriaFinanceiraId: anterior.categoriaFinanceiraId,
-          centroCustoId: anterior.centroCustoId,
-          centroLucroId: anterior.centroLucroId,
-          safraId: anterior.safraId,
-          projetoId: anterior.projetoId,
+          ...textosAnteriores,
           contaBancariaId: anterior.contaBancariaId,
           formaPagamento: anterior.formaPagamento,
           classificacaoFiscal: anterior.classificacaoFiscal,
@@ -543,7 +572,7 @@ export async function atualizarTitulo(sessao: SessaoAtiva, id: string, dados: Ti
           dataEmissaoDocumentoFiscal: anterior.dataEmissaoDocumentoFiscal,
           motivoSemDocumento: anterior.motivoSemDocumento,
         },
-        novo: { ...campos, ...fiscais, ...(reclassificou && { motivoReclassificacao }) },
+        novo: { ...campos, ...textosNovos, ...fiscais, ...(reclassificou && { motivoReclassificacao }) },
       },
       tx,
     );

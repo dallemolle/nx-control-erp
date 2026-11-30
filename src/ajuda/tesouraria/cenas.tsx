@@ -7,6 +7,7 @@ import {
   Alvo,
   BotaoSimulado,
   CampoSimulado,
+  DimensaoSimulada,
   JanelaSimulada,
   SelectSimulado,
 } from "@/components/ajuda/campos-simulados";
@@ -151,7 +152,14 @@ export function CenaPainel({ valores }: PropsCena) {
                     <span className="ml-2 text-xs text-muted-foreground">{l.comprovante}</span>
                   ) : null}
                 </TableCell>
-                <TableCell>{l.descricao}</TableCell>
+                <TableCell>
+                  {l.descricao}
+                  {"dimensoes" in l ? (
+                    <Alvo nome="painel.dimensoes" className="text-xs text-muted-foreground">
+                      {l.dimensoes}
+                    </Alvo>
+                  ) : null}
+                </TableCell>
                 <TableCell>
                   {"acoes" in l && l.acoes ? (
                     l.descricao === DIARIAS.descricao ? (
@@ -209,10 +217,14 @@ export function CenaLancamento({ valores }: PropsCena) {
         rotulo="Categoria financeira"
         valor={valores["lanc.categoria"] ?? "Nenhuma"}
       />
-      <SelectSimulado alvo="lanc.centroCusto" rotulo="Centro de custo" valor={valores["lanc.centroCusto"] ?? "Nenhum"} />
-      <SelectSimulado rotulo="Centro de lucro" valor="Nenhum" />
-      <SelectSimulado rotulo="Safra" valor="Nenhuma" />
-      <SelectSimulado rotulo="Projeto" valor="Nenhum" />
+      <DimensaoSimulada
+        alvo="lanc.centroCusto"
+        rotulo="Centro de custo"
+        valor={valores["lanc.centroCusto"] ?? "Nenhum"}
+      />
+      <DimensaoSimulada rotulo="Centro de lucro" valor="Nenhum" />
+      <DimensaoSimulada rotulo="Safra" valor="Nenhuma" />
+      <DimensaoSimulada rotulo="Projeto" valor="Nenhum" />
       <BotaoSimulado alvo="lanc.salvar" largo>
         Salvar
       </BotaoSimulado>

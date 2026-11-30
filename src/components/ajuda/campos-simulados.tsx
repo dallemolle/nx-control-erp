@@ -111,6 +111,92 @@ export function SelectSimulado({
   );
 }
 
+type LinhaRateioSimulada = { nome: string; percentual: string; valorFormatado?: string };
+
+/**
+ * Réplica de `CampoDimensaoComRateio`: o select de sempre com o link "Dividir" ao lado do rótulo ou, com
+ * `rateio`, as linhas divididas (select, percentual, prévia em R$), "+ Adicionar" e o rodapé "Total: 100,00%".
+ */
+export function DimensaoSimulada({
+  alvo,
+  alvoDividir,
+  rotulo,
+  valor,
+  rateio,
+}: {
+  /** Alvo do campo (o select, ou o painel dividido). */
+  alvo?: string;
+  /** Alvo do link "Dividir"; só existe sem `rateio`. */
+  alvoDividir?: string;
+  rotulo: string;
+  valor?: string;
+  rateio?: { linhas: readonly LinhaRateioSimulada[]; alvoLinhas?: string; alvoTotal?: string };
+}) {
+  if (rateio) {
+    const total = (
+      <span className="text-sm text-muted-foreground">Total: 100,00%</span>
+    );
+    return (
+      <div className="col-span-2 space-y-2 rounded-md border p-3">
+        {alvo ? (
+          <Alvo nome={alvo} className="inline-block">
+            <span className="text-sm leading-none font-medium">{rotulo}</span>
+          </Alvo>
+        ) : (
+          <span className="text-sm leading-none font-medium">{rotulo}</span>
+        )}
+        <Alvo nome={rateio.alvoLinhas ?? "rateio"} className="space-y-2 p-1">
+          {rateio.linhas.map((linha) => (
+            <div key={linha.nome} className="flex items-center gap-2">
+              <div className={cn(CAIXA, "flex-1 justify-between gap-1.5 pr-2")}>
+                <span className="truncate">{linha.nome}</span>
+                <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="flex items-center gap-1">
+                <div className={cn(CAIXA, "w-20 justify-end")}>{linha.percentual}</div>
+                <span className="text-sm text-muted-foreground">%</span>
+              </div>
+              {linha.valorFormatado ? (
+                <span className="w-28 text-right text-sm text-muted-foreground">{linha.valorFormatado}</span>
+              ) : null}
+              <XIcon className="size-4 text-muted-foreground" />
+            </div>
+          ))}
+        </Alvo>
+        <div className="flex items-center justify-between gap-2">
+          <span className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>+ Adicionar</span>
+          {rateio.alvoTotal ? (
+            <Alvo nome={rateio.alvoTotal} className="px-1">
+              {total}
+            </Alvo>
+          ) : (
+            total
+          )}
+        </div>
+      </div>
+    );
+  }
+  const campo = (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm leading-none font-medium">{rotulo}</span>
+        {alvoDividir ? (
+          <Alvo nome={alvoDividir} className="px-1">
+            <span className="text-sm text-primary underline-offset-4">Dividir</span>
+          </Alvo>
+        ) : (
+          <span className="text-sm text-primary underline-offset-4">Dividir</span>
+        )}
+      </div>
+      <div className={cn(CAIXA, "justify-between gap-1.5 pr-2")}>
+        <span className="truncate">{valor || " "}</span>
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+      </div>
+    </div>
+  );
+  return alvo ? <Alvo nome={alvo}>{campo}</Alvo> : campo;
+}
+
 export function BotaoSimulado({
   alvo,
   variant,

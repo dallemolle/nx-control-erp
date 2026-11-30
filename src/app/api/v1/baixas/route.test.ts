@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import {
   criarFixtureFinanceiro,
@@ -24,10 +25,10 @@ describe("POST /api/v1/baixas", () => {
       dataEmissao: new Date("2026-09-01"),
       dataCompetencia: new Date("2026-09-01"),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date("2026-10-01"), valorOriginal: 300 }],

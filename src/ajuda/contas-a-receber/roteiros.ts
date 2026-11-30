@@ -210,6 +210,69 @@ export const ROTEIROS: readonly Roteiro[] = [
   }),
 
   roteiro({
+    id: "dividir-dimensao",
+    titulo: "Dividir entre centros de lucro",
+    quandoUsar:
+      "Quando uma receita pertence a mais de uma atividade da fazenda e deve ser repartida entre elas. " +
+      "Para mostrar, este roteiro usa o título do exemplo (R$ 45.000,00) como se a receita fosse metade de " +
+      "Grãos e metade da Pecuária. Na venda do trator de verdade, o centro de lucro fica em “Nenhum”.",
+    quemPode: QUEM_LANCA,
+    passos: [
+      {
+        cena: "lista",
+        alvo: "lista.linhaExemplo",
+        instrucao: "Encontre o título e clique em Editar na linha dele",
+        explicacao:
+          "O formulário abre com os dados do título. O centro de lucro está em “Nenhum”.",
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.dividir",
+        instrucao: "Clique em “Dividir”, ao lado de Centro de lucro",
+        explicacao:
+          "O link fica na linha do nome do campo. Sem ele, o título vai inteiro para um valor só. Aqui, a receita de R$ 45.000,00 vai ser dividida entre Grãos e Pecuária.",
+        dica: "Safra e projeto têm o mesmo link e funcionam do mesmo jeito.",
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.rateio",
+        instrucao: "Escolha o segundo valor e ajuste os percentuais",
+        explicacao:
+          "O campo vira uma linha por valor: o nome, o percentual e, ao lado, quanto dá em reais. Escolha Grãos na primeira linha e mude o percentual de 100 para 50,00% (R$ 22.500,00); na outra linha, escolha Pecuária, também com 50,00% (R$ 22.500,00). O mesmo valor não pode aparecer em duas linhas.",
+        dica: "Precisa de mais um valor? Clique em “+ Adicionar”. Para tirar uma linha, use o X dela.",
+        preenche: { "novo.rateio": "dividido" },
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.rateioTotal",
+        instrucao: "Confira o total",
+        explicacao:
+          "Embaixo das linhas, o sistema mostra a soma. Tem que dar 100,00%. Se faltar, aparece “Faltam 20,00%”; " +
+          "se passar, “Passou 5,00%”. Com a soma errada, o sistema não deixa salvar.",
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.salvar",
+        instrucao: "Clique em Salvar",
+        explicacao: "Se alguma dimensão estiver com a soma errada ou com o mesmo valor em duas linhas, uma mensagem avisa.",
+      },
+      {
+        cena: "lista",
+        alvo: "lista.linhaExemplo",
+        instrucao: "Abra o título para conferir",
+        explicacao:
+          "Nos detalhes, a dimensão aparece com a divisão: Grãos 50% (R$ 22.500,00) · Pecuária 50% (R$ 22.500,00).",
+        preenche: { "lista.linhaExemplo": "expandida", "lista.rateio": "dividido" },
+      },
+    ],
+    eDepois: {
+      texto:
+        "O título continua um só, com as mesmas parcelas. Nos relatórios por dimensão, cada centro de lucro recebe só a sua parte da receita. O recebimento de cada parcela segue o rateio do título. Para voltar a um valor só, tire as linhas até sobrar uma.",
+      proximoRoteiro: "receber-parcela",
+    },
+  }),
+
+  roteiro({
     id: "receber-parcela",
     titulo: "Receber uma parcela (baixa)",
     quandoUsar:

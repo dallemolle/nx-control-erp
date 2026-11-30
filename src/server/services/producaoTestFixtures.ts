@@ -59,6 +59,9 @@ export async function criarFixtureProducao(sufixo: string): Promise<FixtureProdu
       // Extratos e lançamentos antes das contas; pedidos antes de título, cliente e lote.
       await prisma.linhaExtrato.deleteMany({ where: { contaBancaria: filiais } });
       await prisma.extratoImportado.deleteMany({ where: filiais });
+      // Rateios antes de lançamentos, títulos e dos cadastros que eles apontam.
+      await prisma.rateioLancamento.deleteMany({ where: { lancamento: filiais } });
+      await prisma.rateioTitulo.deleteMany({ where: { titulo: filiais } });
       await prisma.lancamentoBancario.deleteMany({ where: filiais });
       await prisma.grupoConciliacao.deleteMany({ where: filiais });
       // Estoque e recepções antes de lote/produto/local (relações Restrict).

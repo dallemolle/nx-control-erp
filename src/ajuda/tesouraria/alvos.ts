@@ -11,6 +11,7 @@ export const ALVOS = {
     "painel.classificacao",
     "painel.tabela",
     "painel.origem",
+    "painel.dimensoes",
     "painel.acoes",
     "painel.conciliado",
   ],

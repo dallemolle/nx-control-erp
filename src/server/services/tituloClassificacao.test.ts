@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { criarFixtureFinanceiro, limparFixtureFinanceiro, type FixtureFinanceiro } from "./financeiroTestFixtures";
 import { atualizarTitulo, criarTitulo, listarTitulos } from "./titulo";
@@ -21,10 +22,10 @@ describe("titulo — classificação fiscal × gerencial", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 500 }],
@@ -203,6 +204,10 @@ describe("titulo — classificação fiscal × gerencial", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
       });
 
       expect(atualizado.documento).toBe("DOC-EDITADO");

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { criarFixtureFinanceiro, limparFixtureFinanceiro, type FixtureFinanceiro } from "./financeiroTestFixtures";
-import { criarTitulo } from "./titulo";
+import { atualizarTitulo, criarTitulo } from "./titulo";
 import { registrarBaixa, aprovarBaixa } from "./baixa";
 import {
   buscarRealizadoPorDimensao,
@@ -13,6 +14,22 @@ import {
   listarValoresDimensao,
   listarFluxoDeCaixaPorDimensao,
 } from "./fluxoDeCaixaPorDimensao";
+
+const COLUNA = {
+  CENTRO_CUSTO: "centroCustoId",
+  CENTRO_LUCRO: "centroLucroId",
+  SAFRA: "safraId",
+  PROJETO: "projetoId",
+} as const;
+
+/** Rateio próprio de um lançamento manual (nested create): `[id, percentual]`; só um id = 100%. */
+function rat(dimensao: keyof typeof COLUNA, id: string, percentual = 100) {
+  return { create: [{ dimensao, [COLUNA[dimensao]]: id, percentual }] };
+}
+
+function ratVarios(dimensao: keyof typeof COLUNA, partes: [string, number][]) {
+  return { create: partes.map(([id, percentual]) => ({ dimensao, [COLUNA[dimensao]]: id, percentual })) };
+}
 
 describe("fluxoDeCaixaPorDimensao", () => {
   let fixture: FixtureFinanceiro;
@@ -69,7 +86,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
   });
 
   describe("buscarRealizadoPorDimensao", () => {
-    test("soma pelo campo direto quando presente", async () => {
+    test("soma pelo rateio próprio do lançamento", async () => {
       await prisma.lancamentoBancario.create({
         data: {
           filialId: fixture.filialId,
@@ -81,7 +98,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
           origem: "MANUAL",
           usuarioId: fixture.usuarioId,
           conciliado: true,
-          centroCustoId: centroCustoAtivoId,
+          rateios: rat("CENTRO_CUSTO", centroCustoAtivoId),
         },
       });
 
@@ -89,17 +106,17 @@ describe("fluxoDeCaixaPorDimensao", () => {
       expect(totais.get(centroCustoAtivoId)?.saidas).toBe(200);
     });
 
-    test("usa o fallback via baixa quando o campo direto está nulo (dado histórico)", async () => {
+    test("lançamento de baixa usa o rateio do título", async () => {
       const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
         contraparteId: fixture.fornecedorId,
         documento: `FCD-FALLBACK-${Date.now()}`,
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        centroCustoId: centroCustoAtivoId,
-        centroLucroId: "",
-        safraId: "",
-        projetoId: "",
+        rateioCentroCusto: rateioUnico(centroCustoAtivoId),
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         contaBancariaId: fixture.contaBancariaId,
         formaPagamento: "",
         parcelas: [{ numero: 1, dataVencimento: new Date("2026-05-01T00:00:00Z"), valorOriginal: 400 }],
@@ -116,21 +133,19 @@ describe("fluxoDeCaixaPorDimensao", () => {
       });
       await aprovarBaixa(fixture.sessaoAdmin, baixa.id);
 
-      // Simula dado histórico anterior a esta correção: apaga o campo direto
-      // que aprovarBaixa já copiou (Task 3), deixando só o vínculo via baixaId.
-      // Também concilia o lançamento — aprovarBaixa não marca `conciliado`
-      // (isso só acontece no fluxo de conciliação bancária, fora do escopo
-      // desta task), e o realizado só considera lançamentos conciliados.
+      // O lançamento da baixa não tem rateio próprio: vale o do título.
+      // Concilia o lançamento — aprovarBaixa não marca `conciliado` (só a conciliação
+      // bancária marca), e o realizado só considera lançamentos conciliados.
       await prisma.lancamentoBancario.updateMany({
         where: { baixaId: baixa.id },
-        data: { centroCustoId: null, conciliado: true },
+        data: { conciliado: true },
       });
 
       const totais = await buscarRealizadoPorDimensao(fixture.filialId, "CENTRO_CUSTO", 2026, 5);
       expect(totais.get(centroCustoAtivoId)?.saidas).toBe(400);
     });
 
-    test("sem campo direto e sem baixa cai na chave null (Não classificado)", async () => {
+    test("sem rateio próprio e sem baixa cai na chave null (Não classificado)", async () => {
       await prisma.lancamentoBancario.create({
         data: {
           filialId: fixture.filialId,
@@ -188,7 +203,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
             origem: "MANUAL",
             usuarioId: outraFixture.usuarioId,
             conciliado: true,
-            centroCustoId: outroCentro.id,
+            rateios: rat("CENTRO_CUSTO", outroCentro.id),
           },
         });
 
@@ -211,7 +226,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
           origem: "MANUAL",
           usuarioId: fixture.usuarioId,
           conciliado: true,
-          centroLucroId: centroLucroAtivoId,
+          rateios: rat("CENTRO_LUCRO", centroLucroAtivoId),
         },
       });
 
@@ -237,7 +252,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
           origem: "MANUAL",
           usuarioId: fixture.usuarioId,
           conciliado: true,
-          safraId: safraAtivaId,
+          rateios: rat("SAFRA", safraAtivaId),
         },
       });
 
@@ -263,7 +278,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
           origem: "MANUAL",
           usuarioId: fixture.usuarioId,
           conciliado: true,
-          projetoId: projetoAtivoId,
+          rateios: rat("PROJETO", projetoAtivoId),
         },
       });
 
@@ -290,7 +305,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
             origem: "MANUAL",
             usuarioId: fixture.usuarioId,
             conciliado: true,
-            centroCustoId: centroCustoAtivoId,
+            rateios: rat("CENTRO_CUSTO", centroCustoAtivoId),
           },
         });
         await prisma.lancamentoBancario.create({
@@ -304,7 +319,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
             origem: "MANUAL",
             usuarioId: fixture.usuarioId,
             conciliado: true,
-            centroCustoId: centroCustoAtivoId,
+            rateios: rat("CENTRO_CUSTO", centroCustoAtivoId),
           },
         });
 
@@ -329,7 +344,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
             origem: "MANUAL",
             usuarioId: fixture.usuarioId,
             conciliado: true,
-            centroCustoId: centroCustoAtivoId,
+            rateios: rat("CENTRO_CUSTO", centroCustoAtivoId),
           },
         });
 
@@ -357,10 +372,10 @@ describe("fluxoDeCaixaPorDimensao", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        centroCustoId: centroCustoAtivoId,
-        centroLucroId: "",
-        safraId: "",
-        projetoId: "",
+        rateioCentroCusto: rateioUnico(centroCustoAtivoId),
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         contaBancariaId: fixture.contaBancariaId,
         formaPagamento: "",
         parcelas: [{ numero: 1, dataVencimento: new Date("2026-08-15T00:00:00Z"), valorOriginal: 500 }],
@@ -371,10 +386,10 @@ describe("fluxoDeCaixaPorDimensao", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        centroCustoId: centroCustoAtivoId,
-        centroLucroId: "",
-        safraId: "",
-        projetoId: "",
+        rateioCentroCusto: rateioUnico(centroCustoAtivoId),
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         contaBancariaId: fixture.contaBancariaId,
         formaPagamento: "",
         parcelas: [{ numero: 1, dataVencimento: new Date("2026-08-20T00:00:00Z"), valorOriginal: 700 }],
@@ -401,10 +416,10 @@ describe("fluxoDeCaixaPorDimensao", () => {
           dataEmissao: new Date(),
           dataCompetencia: new Date(),
           categoriaFinanceiraId: outraFixture.categoriaFinanceiraId,
-          centroCustoId: outroCentro.id,
-          centroLucroId: "",
-          safraId: "",
-          projetoId: "",
+          rateioCentroCusto: rateioUnico(outroCentro.id),
+          rateioCentroLucro: [],
+          rateioSafra: [],
+          rateioProjeto: [],
           contaBancariaId: outraFixture.contaBancariaId,
           formaPagamento: "",
           parcelas: [{ numero: 1, dataVencimento: new Date("2026-08-15T00:00:00Z"), valorOriginal: 999 }],
@@ -425,10 +440,10 @@ describe("fluxoDeCaixaPorDimensao", () => {
           dataEmissao: new Date(),
           dataCompetencia: new Date(),
           categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-          centroCustoId: centroCustoAtivoId,
-          centroLucroId: "",
-          safraId: "",
-          projetoId: "",
+          rateioCentroCusto: rateioUnico(centroCustoAtivoId),
+          rateioCentroLucro: [],
+          rateioSafra: [],
+          rateioProjeto: [],
           contaBancariaId: fixture.contaBancariaId,
           formaPagamento: "",
           parcelas: [{ numero: 1, dataVencimento: new Date("2027-03-20T00:00:00Z"), valorOriginal: 300 }],
@@ -479,7 +494,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
           origem: "MANUAL",
           usuarioId: fixture.usuarioId,
           conciliado,
-          safraId,
+          rateios: safraId ? rat("SAFRA", safraId) : undefined,
         },
       });
     }
@@ -491,10 +506,10 @@ describe("fluxoDeCaixaPorDimensao", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        centroCustoId: "",
-        centroLucroId: "",
-        safraId,
-        projetoId: "",
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: rateioUnico(safraId),
+        rateioProjeto: [],
         contaBancariaId: fixture.contaBancariaId,
         formaPagamento: "",
         parcelas: parcelas.map((p, i) => ({ numero: i + 1, ...p })),
@@ -528,10 +543,10 @@ describe("fluxoDeCaixaPorDimensao", () => {
         contaBancariaId: fixture.contaBancariaId,
       });
       await aprovarBaixa(fixture.sessaoAdmin, baixa.id);
-      // Simula dado histórico: sem a safra direta no lançamento, só o vínculo via baixa.
+      // O lançamento da baixa não tem rateio próprio: vale o do título.
       await prisma.lancamentoBancario.updateMany({
         where: { baixaId: baixa.id },
-        data: { safraId: null, conciliado: true },
+        data: { conciliado: true },
       });
 
       const totais = await buscarRealizadoPorSafras(fixture.filialId, [safraId]);
@@ -560,9 +575,183 @@ describe("fluxoDeCaixaPorDimensao", () => {
       expect(totais.get(safraId)).toEqual({ entradas: 0, saidas: 500 });
     });
 
+    test("realizado das safras: título S1 60% / S2 40% — S1 recebe 60%, S2 (fora da lista) não aparece", async () => {
+      const s1 = await criarSafra("Rateio S1");
+      const s2 = await criarSafra("Rateio S2");
+      const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
+        contraparteId: fixture.fornecedorId,
+        documento: `FCD-RAT-SAFRA-${Date.now()}`,
+        dataEmissao: new Date(),
+        dataCompetencia: new Date(),
+        categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [
+          { id: s1, percentual: 60 },
+          { id: s2, percentual: 40 },
+        ],
+        rateioProjeto: [],
+        contaBancariaId: fixture.contaBancariaId,
+        formaPagamento: "",
+        parcelas: [{ numero: 1, dataVencimento: new Date("2027-03-01T00:00:00Z"), valorOriginal: 1000 }],
+      });
+      const projetado = await buscarProjetadoPorSafras(fixture.filialId, [s1]);
+      expect(projetado.get(s1)).toEqual({ entradas: 0, saidas: 600 });
+      expect(projetado.has(s2)).toBe(false);
+      expect(projetado.has(null)).toBe(false);
+
+      const baixa = await registrarBaixa(fixture.sessao, titulo.parcelas[0].id, {
+        data: new Date("2027-03-05T00:00:00Z"),
+        valorPago: 1000,
+        valorJuros: 0,
+        valorMulta: 0,
+        valorDesconto: 0,
+        contaBancariaId: fixture.contaBancariaId,
+      });
+      await aprovarBaixa(fixture.sessaoAdmin, baixa.id);
+      await prisma.lancamentoBancario.updateMany({ where: { baixaId: baixa.id }, data: { conciliado: true } });
+
+      const realizado = await buscarRealizadoPorSafras(fixture.filialId, [s1]);
+      expect(realizado.get(s1)).toEqual({ entradas: 0, saidas: 600 });
+      expect(realizado.has(s2)).toBe(false);
+      expect(realizado.has(null)).toBe(false);
+    });
+
     test("lista de safras vazia devolve mapa vazio", async () => {
       expect((await buscarRealizadoPorSafras(fixture.filialId, [])).size).toBe(0);
       expect((await buscarProjetadoPorSafras(fixture.filialId, [])).size).toBe(0);
+    });
+  });
+
+  describe("rateio por dimensão", () => {
+    function tituloCom(centros: [string, number][], vencimento: string, valor: number, documento: string) {
+      return criarTitulo(fixture.sessao, "PAGAR", {
+        contraparteId: fixture.fornecedorId,
+        documento: `${documento}-${Date.now()}`,
+        dataEmissao: new Date(),
+        dataCompetencia: new Date(),
+        categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+        rateioCentroCusto: centros.map(([id, percentual]) => ({ id, percentual })),
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
+        contaBancariaId: fixture.contaBancariaId,
+        formaPagamento: "",
+        parcelas: [{ numero: 1, dataVencimento: new Date(vencimento), valorOriginal: valor }],
+      });
+    }
+
+    async function baixarAprovando(parcelaId: string, data: string, valor: number) {
+      const baixa = await registrarBaixa(fixture.sessao, parcelaId, {
+        data: new Date(data),
+        valorPago: valor,
+        valorJuros: 0,
+        valorMulta: 0,
+        valorDesconto: 0,
+        contaBancariaId: fixture.contaBancariaId,
+      });
+      await aprovarBaixa(fixture.sessaoAdmin, baixa.id);
+      await prisma.lancamentoBancario.updateMany({ where: { baixaId: baixa.id }, data: { conciliado: true } });
+    }
+
+    test("título 50/50 baixado no mês: realizado divide metade para cada centro de custo", async () => {
+      const centroB = await prisma.centroCusto.create({ data: { filialId: fixture.filialId, nome: "B50", codigo: "B50" } });
+      const titulo = await tituloCom(
+        [[centroCustoAtivoId, 50], [centroB.id, 50]],
+        "2031-02-10T00:00:00Z",
+        3000,
+        "FCD-RAT-5050",
+      );
+      await baixarAprovando(titulo.parcelas[0].id, "2031-02-12T00:00:00Z", 3000);
+
+      const totais = await buscarRealizadoPorDimensao(fixture.filialId, "CENTRO_CUSTO", 2031, 2);
+      expect(totais.get(centroCustoAtivoId)?.saidas).toBe(1500);
+      expect(totais.get(centroB.id)?.saidas).toBe(1500);
+      expect(totais.has(null)).toBe(false);
+    });
+
+    test("título editado para 100% depois da baixa: o realizado vai todo para o rateio novo", async () => {
+      const centroB = await prisma.centroCusto.create({ data: { filialId: fixture.filialId, nome: "B-ED", codigo: "BED" } });
+      const titulo = await tituloCom(
+        [[centroCustoAtivoId, 50], [centroB.id, 50]],
+        "2031-03-10T00:00:00Z",
+        3000,
+        "FCD-RAT-EDIT",
+      );
+      await baixarAprovando(titulo.parcelas[0].id, "2031-03-12T00:00:00Z", 3000);
+
+      await atualizarTitulo(fixture.sessao, titulo.id, {
+        contraparteId: fixture.fornecedorId,
+        documento: titulo.documento,
+        dataEmissao: titulo.dataEmissao,
+        dataCompetencia: titulo.dataCompetencia,
+        categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+        rateioCentroCusto: rateioUnico(centroCustoAtivoId),
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
+        contaBancariaId: "",
+        formaPagamento: "",
+      });
+
+      const totais = await buscarRealizadoPorDimensao(fixture.filialId, "CENTRO_CUSTO", 2031, 3);
+      expect(totais.get(centroCustoAtivoId)?.saidas).toBe(3000);
+      expect(totais.has(centroB.id)).toBe(false);
+    });
+
+    test("projetado de R$ 100,00 em 33,33 / 33,33 / 33,34 soma exatamente 100", async () => {
+      const c2 = await prisma.centroCusto.create({ data: { filialId: fixture.filialId, nome: "T2", codigo: "T2" } });
+      const c3 = await prisma.centroCusto.create({ data: { filialId: fixture.filialId, nome: "T3", codigo: "T3" } });
+      await tituloCom([[centroCustoAtivoId, 33.33], [c2.id, 33.33], [c3.id, 33.34]], "2031-04-10T00:00:00Z", 100, "FCD-RAT-3");
+
+      const totais = await buscarProjetadoPorDimensao(fixture.filialId, "CENTRO_CUSTO", 2031, 4);
+      expect(totais.get(centroCustoAtivoId)?.saidas).toBe(33.33);
+      expect(totais.get(c2.id)?.saidas).toBe(33.33);
+      expect(totais.get(c3.id)?.saidas).toBe(33.34);
+    });
+
+    test("lançamento manual com projeto 70/30: realizado por projeto 70/30", async () => {
+      const outroProjeto = await prisma.projeto.create({
+        data: { filialId: fixture.filialId, nome: "Projeto 30", codigo: "P30" },
+      });
+      await prisma.lancamentoBancario.create({
+        data: {
+          filialId: fixture.filialId,
+          contaBancariaId: fixture.contaBancariaId,
+          data: new Date("2031-05-10T00:00:00Z"),
+          tipo: "SAIDA",
+          valor: 1000,
+          descricao: "Manual rateado",
+          origem: "MANUAL",
+          usuarioId: fixture.usuarioId,
+          conciliado: true,
+          rateios: ratVarios("PROJETO", [[projetoAtivoId, 70], [outroProjeto.id, 30]]),
+        },
+      });
+
+      const totais = await buscarRealizadoPorDimensao(fixture.filialId, "PROJETO", 2031, 5);
+      expect(totais.get(projetoAtivoId)?.saidas).toBe(700);
+      expect(totais.get(outroProjeto.id)?.saidas).toBe(300);
+    });
+
+    test("lançamento manual sem rateio na dimensão pedida vai para Não classificado", async () => {
+      await prisma.lancamentoBancario.create({
+        data: {
+          filialId: fixture.filialId,
+          contaBancariaId: fixture.contaBancariaId,
+          data: new Date("2031-06-10T00:00:00Z"),
+          tipo: "SAIDA",
+          valor: 120,
+          descricao: "Só projeto",
+          origem: "MANUAL",
+          usuarioId: fixture.usuarioId,
+          conciliado: true,
+          rateios: rat("PROJETO", projetoAtivoId),
+        },
+      });
+
+      const totais = await buscarRealizadoPorDimensao(fixture.filialId, "CENTRO_CUSTO", 2031, 6);
+      expect(totais.get(null)?.saidas).toBe(120);
     });
   });
 
@@ -598,7 +787,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
           origem: "MANUAL",
           usuarioId: fixture.usuarioId,
           conciliado: true,
-          centroCustoId: centroCustoFilhoId,
+          rateios: rat("CENTRO_CUSTO", centroCustoFilhoId),
         },
       });
 
@@ -631,7 +820,7 @@ describe("fluxoDeCaixaPorDimensao", () => {
           origem: "MANUAL",
           usuarioId: fixture.usuarioId,
           conciliado: true,
-          centroCustoId: centroCustoInativoId,
+          rateios: rat("CENTRO_CUSTO", centroCustoInativoId),
         },
       });
 

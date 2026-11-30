@@ -8,9 +8,11 @@ import {
   Alvo,
   BotaoSimulado,
   CampoSimulado,
+  DimensaoSimulada,
   JanelaSimulada,
   SelectSimulado,
 } from "@/components/ajuda/campos-simulados";
+import { formatarPercentualRateio } from "@/lib/financeiro/rateio";
 import type { PropsCena } from "@/ajuda/tipos";
 import type { ExemploTitulos } from "./exemplo";
 
@@ -176,6 +178,11 @@ function BaixaDoExemplo({ estado, exemplo }: { estado: string; exemplo: ExemploT
 
 function LinhasDoExemplo({ valores, exemplo }: PropsCena & Pick<ComExemplo, "exemplo">) {
   const expandido = valores["lista.linhaExemplo"] === "expandida";
+  // Depois de dividir: "Lavoura 50% (R$ 1.500,00) · Pomar 50% (R$ 1.500,00)", como o detalhe real mostra.
+  const dividida = valores["lista.rateio"] === "dividido";
+  const textoDoRateio = exemplo.rateio.linhas
+    .map((l) => `${l.nome} ${formatarPercentualRateio(Number(l.percentual.replace(",", ".")))} (${l.valorFormatado})`)
+    .join(" · ");
   // "pendente" (roteiro de pagamento), "aprovada" (parcela 1 paga), "estornada" (volta ao status do exemplo),
   // "rejeitada" (aviso no topo e Dispensar) ou "dispensada" (linha apagada, sem aviso).
   const estadoBaixa = valores["lista.p1.baixa"];
@@ -209,8 +216,14 @@ function LinhasDoExemplo({ valores, exemplo }: PropsCena & Pick<ComExemplo, "exe
               <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
                 <Detalhe rotulo="Emissão" valor={exemplo.emissao} />
                 <Detalhe rotulo="Competência" valor={exemplo.competencia} />
-                <Detalhe rotulo="Centro de custo" valor={exemplo.centroCusto ?? "—"} />
-                <Detalhe rotulo="Centro de lucro" valor={exemplo.centroLucro ?? "—"} />
+                <Detalhe
+                  rotulo="Centro de custo"
+                  valor={dividida && exemplo.rateio.dimensao === "centroCusto" ? textoDoRateio : (exemplo.centroCusto ?? "—")}
+                />
+                <Detalhe
+                  rotulo="Centro de lucro"
+                  valor={dividida && exemplo.rateio.dimensao === "centroLucro" ? textoDoRateio : (exemplo.centroLucro ?? "—")}
+                />
                 <Detalhe rotulo="Safra" valor={exemplo.safra ?? "—"} />
                 <Detalhe rotulo="Projeto" valor="—" />
                 <Detalhe rotulo="Conta bancária" valor={exemplo.conta} />
@@ -408,6 +421,14 @@ function LinhaDeParcela({
 function CenaNovoTitulo({ tipo, valores, exemplo }: PropsCena & ComExemplo) {
   const comNota = Boolean(valores["novo.tipoComprovante"]);
   const linhas = [1, 2, 3].filter((n) => n === 1 || valores[`novo.parcela${n}`] !== undefined);
+  // O roteiro "Dividir" mostra a divisão numa dimensão só; as outras ficam com o link, sem alvo.
+  const dimensaoDividida = exemplo.rateio.dimensao;
+  const dividido = valores["novo.rateio"] === "dividido";
+  const rateioDoExemplo = {
+    linhas: exemplo.rateio.linhas,
+    alvoLinhas: "novo.rateio",
+    alvoTotal: "novo.rateioTotal",
+  };
   return (
     <JanelaSimulada titulo="Novo título">
       <SelectSimulado alvo="novo.fornecedor" rotulo={rotuloContraparte(tipo)} valor={valores["novo.fornecedor"]} />
@@ -423,10 +444,22 @@ function CenaNovoTitulo({ tipo, valores, exemplo }: PropsCena & ComExemplo) {
       </div>
       <SelectSimulado alvo="novo.categoria" rotulo="Categoria financeira" valor={valores["novo.categoria"]} />
       <div className="grid grid-cols-2 gap-4">
-        <SelectSimulado alvo="novo.centroCusto" rotulo="Centro de custo" valor={valores["novo.centroCusto"] ?? "Nenhum"} />
-        <SelectSimulado alvo="novo.centroLucro" rotulo="Centro de lucro" valor={valores["novo.centroLucro"] ?? "Nenhum"} />
-        <SelectSimulado alvo="novo.safra" rotulo="Safra" valor={valores["novo.safra"] ?? "Nenhum"} />
-        <SelectSimulado alvo="novo.projeto" rotulo="Projeto" valor={valores["novo.projeto"] ?? "Nenhum"} />
+        <DimensaoSimulada
+          alvo="novo.centroCusto"
+          alvoDividir={dimensaoDividida === "centroCusto" ? "novo.dividir" : undefined}
+          rotulo="Centro de custo"
+          valor={valores["novo.centroCusto"] ?? "Nenhum"}
+          rateio={dimensaoDividida === "centroCusto" && dividido ? rateioDoExemplo : undefined}
+        />
+        <DimensaoSimulada
+          alvo="novo.centroLucro"
+          alvoDividir={dimensaoDividida === "centroLucro" ? "novo.dividir" : undefined}
+          rotulo="Centro de lucro"
+          valor={valores["novo.centroLucro"] ?? "Nenhum"}
+          rateio={dimensaoDividida === "centroLucro" && dividido ? rateioDoExemplo : undefined}
+        />
+        <DimensaoSimulada alvo="novo.safra" rotulo="Safra" valor={valores["novo.safra"] ?? "Nenhuma"} />
+        <DimensaoSimulada alvo="novo.projeto" rotulo="Projeto" valor={valores["novo.projeto"] ?? "Nenhum"} />
       </div>
       <SelectSimulado alvo="novo.conta" rotulo="Conta bancária prevista" valor={valores["novo.conta"] ?? "Nenhuma"} />
       <CampoSimulado
