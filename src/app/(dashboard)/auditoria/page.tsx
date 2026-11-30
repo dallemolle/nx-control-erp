@@ -1,4 +1,3 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireSessaoAtiva } from "@/server/auth/sessao";
 import { requirePermission } from "@/server/auth/permissions";
 import {
@@ -8,20 +7,15 @@ import {
   LIMITE_PDF_AUDITORIA,
 } from "@/server/services/auditoria";
 import { rotuloAcaoAuditoria, rotuloEntidadeAuditoria } from "@/lib/auditoria/rotulos";
+import { formatarDataHora } from "@/lib/auditoria/valores";
+import { ehCriacao, mudancasDoRegistro, registroDaAuditoria, resumoDoRegistro } from "@/lib/auditoria/mudancas";
+import { buscarNomesDaAuditoria } from "@/server/services/auditoriaNomes";
 import { BotaoAjuda } from "@/components/ajuda/botao-ajuda";
 import { filtroAuditoriaDaUrl, paginaDaUrl, queryStringDoFiltroAuditoria } from "./filtro-auditoria-url";
 import { ExportarLinks } from "../_shared/exportar-links";
 import { BarraDeFiltrosAuditoria } from "./barra-de-filtros";
 import { Paginacao } from "@/components/paginacao";
-
-/** Instante, não data de calendário: fuso de Brasília explícito (o servidor roda em UTC), igual ao export. */
-function formatarData(data: Date) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "America/Sao_Paulo",
-  }).format(data);
-}
+import { TabelaAuditoria, type LinhaDaAuditoria } from "./tabela-auditoria";
 
 const NUMERO = new Intl.NumberFormat("pt-BR");
 
@@ -54,6 +48,22 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
     buscarOpcoesFiltroAuditoria(sessao),
   ]);
 
+  // Sempre a empresa da sessão: nunca um id vindo da URL.
+  const nomes = await buscarNomesDaAuditoria(sessao.empresaId, logs);
+  const linhas: LinhaDaAuditoria[] = logs.map((log) => ({
+    id: log.id,
+    dataHora: formatarDataHora(log.criadoEm),
+    usuario: log.usuario?.nome ?? "—",
+    filial: log.filial?.nome ?? "—",
+    entidade: rotuloEntidadeAuditoria(log.entidade),
+    acao: rotuloAcaoAuditoria(log.acao),
+    entidadeId: log.entidadeId,
+    registro: registroDaAuditoria(log, nomes),
+    resumo: resumoDoRegistro(log, nomes),
+    mudancas: mudancasDoRegistro(log, nomes),
+    criacao: ehCriacao(log),
+  }));
+
   return (
     <div className="space-y-6">
       <div>
@@ -74,45 +84,7 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
         </p>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Data/hora</TableHead>
-            <TableHead>Usuário</TableHead>
-            <TableHead>Filial</TableHead>
-            <TableHead>Entidade</TableHead>
-            <TableHead>Ação</TableHead>
-            <TableHead>Valor anterior</TableHead>
-            <TableHead>Valor novo</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {logs.map((log) => (
-            <TableRow key={log.id}>
-              <TableCell className="whitespace-nowrap text-xs">{formatarData(log.criadoEm)}</TableCell>
-              <TableCell className="text-xs">{log.usuario?.nome ?? "—"}</TableCell>
-              <TableCell className="text-xs">{log.filial?.nome ?? "—"}</TableCell>
-              <TableCell className="text-xs">{rotuloEntidadeAuditoria(log.entidade)}</TableCell>
-              <TableCell className="text-xs">{rotuloAcaoAuditoria(log.acao)}</TableCell>
-              <TableCell className="max-w-56 truncate text-xs text-muted-foreground">
-                {log.valorAnterior ? JSON.stringify(log.valorAnterior) : "—"}
-              </TableCell>
-              <TableCell className="max-w-56 truncate text-xs text-muted-foreground">
-                {log.valorNovo ? JSON.stringify(log.valorNovo) : "—"}
-              </TableCell>
-            </TableRow>
-          ))}
-          {logs.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={7} className="text-center text-muted-foreground">
-                {filtroAtivo
-                  ? "Nenhum registro encontrado para os filtros selecionados"
-                  : "Nenhum registro de auditoria ainda"}
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+      <TabelaAuditoria linhas={linhas} filtroAtivo={filtroAtivo} />
 
       <Paginacao pagina={pagina} totalPaginas={totalPaginas} />
     </div>

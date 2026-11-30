@@ -15,6 +15,7 @@ export type RegistrarAuditoriaParams = {
   novo: Record<string, unknown> | null;
 };
 
+// Campo novo em anterior/novo? Ponha rótulo e tipo em src/lib/auditoria/campos.ts (o teste lista os conhecidos).
 export async function registrarAuditoria(
   params: RegistrarAuditoriaParams,
   db: ClientePrisma = prisma,

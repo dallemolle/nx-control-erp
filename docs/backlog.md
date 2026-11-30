@@ -624,9 +624,11 @@ Mesma numeração das seções acima.
   português, valores formatados, nome no lugar do código, só o que mudou
   nas listas) e o nome do registro alterado (ex.: "Fruta Açaí"), com link
   para ele.
-- **Ao corrigir:** passos "Leia o valor anterior"/"Leia o valor novo" do
-  roteiro `quem-alterou` e o passo "Escolha o formato" de `exportar`
-  (`src/ajuda/auditoria/index.tsx`), e a seção 8.4 do manual.
+- **Status:** feito na branch `feat/auditoria-legivel`.
+- **Correção:** a lista ganhou as colunas Registro (nome do registro alterado) e O que mudou (resumo em português);
+  clicar na linha abre um painel com Campo | Antes | Depois, valores formatados, nomes no lugar dos códigos
+  (buscados na hora e filtrados pela empresa) e o link Abrir. O export traz as colunas legíveis e, no fim, o ID e o
+  JSON anterior/novo para conferência técnica.
 
 ### 67. Não há "Esqueci minha senha"
 
