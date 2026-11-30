@@ -2,6 +2,8 @@ import { prisma } from "@/server/db/client";
 import { valoresDaBaixa } from "@/server/services/parcela";
 import type { Prisma } from "@prisma/client";
 import { requirePermission } from "@/server/auth/permissions";
+import { dividirPorRateio } from "@/lib/financeiro/rateio";
+import { SELECT_RATEIO, rateioDasLinhas } from "./rateio";
 import type { SessaoAtiva } from "@/server/auth/sessao";
 import { saldoRemanescenteParcela } from "./fluxoDeCaixaProjetado";
 import { SEM_TRANSFERENCIA } from "./fluxoDeCaixa";
@@ -28,12 +30,28 @@ export type LinhaFluxoPorDimensao = {
 
 type TotaisPorDimensao = { entradas: number; saidas: number };
 
-const CAMPO_POR_DIMENSAO: Record<TipoDimensao, "centroCustoId" | "centroLucroId" | "safraId" | "projetoId"> = {
-  CENTRO_CUSTO: "centroCustoId",
-  CENTRO_LUCRO: "centroLucroId",
-  SAFRA: "safraId",
-  PROJETO: "projetoId",
-};
+/**
+ * Reparte o valor (em reais) pelo rateio da dimensão e soma a fração de cada id em `centavos`
+ * (inteiros, sem acumular erro de ponto flutuante). Com `soIds`, partes de ids fora da lista são ignoradas.
+ */
+function somarRateado(
+  centavos: Map<string | null, TotaisPorDimensao>,
+  campo: "entradas" | "saidas",
+  valor: number,
+  linhas: { id: string; percentual: number }[],
+  soIds?: Set<string>,
+) {
+  for (const [id, parte] of dividirPorRateio(Math.round(valor * 100), linhas)) {
+    if (soIds && (id === null || !soIds.has(id))) continue;
+    somar(centavos, id, campo, parte);
+  }
+}
+
+function emReais(centavos: Map<string | null, TotaisPorDimensao>): Map<string | null, TotaisPorDimensao> {
+  const totais = new Map<string | null, TotaisPorDimensao>();
+  for (const [chave, v] of centavos) totais.set(chave, { entradas: v.entradas / 100, saidas: v.saidas / 100 });
+  return totais;
+}
 
 function inicioDoMes(ano: number, mes: number): Date {
   return new Date(Date.UTC(ano, mes - 1, 1));
@@ -60,8 +78,9 @@ async function somarRealizadoPorDimensao(
   tipoDimensao: TipoDimensao,
   filtro: Prisma.LancamentoBancarioWhereInput,
   classificacao?: FiltroClassificacao,
+  soIds?: Set<string>,
 ): Promise<Map<string | null, TotaisPorDimensao>> {
-  const campo = CAMPO_POR_DIMENSAO[tipoDimensao];
+  const rateiosDaDimensao = { where: { dimensao: tipoDimensao }, select: SELECT_RATEIO };
 
   const lancamentos = await prisma.lancamentoBancario.findMany({
     where: {
@@ -76,26 +95,22 @@ async function somarRealizadoPorDimensao(
         filtro,
       ],
     },
-    include: {
-      baixa: {
-        include: {
-          parcela: {
-            include: { titulo: { select: { centroCustoId: true, centroLucroId: true, safraId: true, projetoId: true } } },
-          },
-        },
-      },
+    select: {
+      tipo: true,
+      valor: true,
+      rateios: rateiosDaDimensao,
+      baixa: { select: { parcela: { select: { titulo: { select: { rateios: rateiosDaDimensao } } } } } },
     },
   });
 
-  const totais = new Map<string | null, TotaisPorDimensao>();
+  const centavos = new Map<string | null, TotaisPorDimensao>();
   for (const lancamento of lancamentos) {
-    const direto = lancamento[campo];
-    const viaBaixa = lancamento.baixa?.parcela.titulo[campo] ?? null;
-    const dimensaoId = direto ?? viaBaixa;
-
-    somar(totais, dimensaoId, lancamento.tipo === "ENTRADA" ? "entradas" : "saidas", Number(lancamento.valor));
+    // Lançamento manual usa o próprio rateio; o de baixa (sem rateio próprio) usa o do título, como está hoje.
+    const rateios = lancamento.rateios.length > 0 ? lancamento.rateios : (lancamento.baixa?.parcela.titulo.rateios ?? []);
+    const linhas = rateioDasLinhas(rateios)[tipoDimensao];
+    somarRateado(centavos, lancamento.tipo === "ENTRADA" ? "entradas" : "saidas", Number(lancamento.valor), linhas, soIds);
   }
-  return totais;
+  return emReais(centavos);
 }
 
 export function buscarRealizadoPorDimensaoNoPeriodo(
@@ -124,11 +139,12 @@ export async function buscarRealizadoPorSafras(
     "SAFRA",
     {
       OR: [
-        { safraId: { in: safraIds } },
-        { safraId: null, baixa: { parcela: { titulo: { safraId: { in: safraIds } } } } },
+        { rateios: { some: { safraId: { in: safraIds } } } },
+        { baixa: { parcela: { titulo: { rateios: { some: { safraId: { in: safraIds } } } } } } },
       ],
     },
     classificacao,
+    new Set(safraIds),
   );
 }
 
@@ -165,9 +181,8 @@ async function somarProjetadoPorDimensao(
   tipoDimensao: TipoDimensao,
   filtro: Prisma.ParcelaWhereInput,
   classificacao?: FiltroClassificacao,
+  soIds?: Set<string>,
 ): Promise<Map<string | null, TotaisPorDimensao>> {
-  const campo = CAMPO_POR_DIMENSAO[tipoDimensao];
-
   const parcelas = await prisma.parcela.findMany({
     where: {
       AND: [
@@ -179,21 +194,23 @@ async function somarProjetadoPorDimensao(
       ],
     },
     include: {
-      titulo: { select: { tipo: true, centroCustoId: true, centroLucroId: true, safraId: true, projetoId: true } },
+      titulo: {
+        select: { tipo: true, rateios: { where: { dimensao: tipoDimensao }, select: SELECT_RATEIO } },
+      },
       baixas: { where: { statusAprovacao: "APROVADO" } },
     },
   });
 
-  const totais = new Map<string | null, TotaisPorDimensao>();
+  const centavos = new Map<string | null, TotaisPorDimensao>();
   for (const parcela of parcelas) {
     const saldo = saldoRemanescenteParcela(
       Number(parcela.valorAtualizado),
       parcela.baixas.map(valoresDaBaixa),
     );
-    const dimensaoId = parcela.titulo[campo];
-    somar(totais, dimensaoId, parcela.titulo.tipo === "RECEBER" ? "entradas" : "saidas", saldo);
+    const linhas = rateioDasLinhas(parcela.titulo.rateios)[tipoDimensao];
+    somarRateado(centavos, parcela.titulo.tipo === "RECEBER" ? "entradas" : "saidas", saldo, linhas, soIds);
   }
-  return totais;
+  return emReais(centavos);
 }
 
 export function buscarProjetadoPorDimensaoNoPeriodo(
@@ -213,7 +230,13 @@ export async function buscarProjetadoPorSafras(
   classificacao?: FiltroClassificacao,
 ): Promise<Map<string | null, TotaisPorDimensao>> {
   if (safraIds.length === 0) return new Map();
-  return somarProjetadoPorDimensao(filialId, "SAFRA", { titulo: { safraId: { in: safraIds } } }, classificacao);
+  return somarProjetadoPorDimensao(
+    filialId,
+    "SAFRA",
+    { titulo: { rateios: { some: { safraId: { in: safraIds } } } } },
+    classificacao,
+    new Set(safraIds),
+  );
 }
 
 /**

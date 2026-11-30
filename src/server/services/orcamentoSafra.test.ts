@@ -3,6 +3,7 @@ import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { criarFixtureFinanceiro, limparFixtureFinanceiro, type FixtureFinanceiro } from "./financeiroTestFixtures";
 import { criarTitulo } from "./titulo";
+import { aprovarBaixa, registrarBaixa } from "./baixa";
 import { montarLinhaComparativoSafra, salvarValorOrcamentoSafra, listarComparativoSafras } from "./orcamentoSafra";
 
 describe("montarLinhaComparativoSafra", () => {
@@ -115,7 +116,7 @@ describe("listarComparativoSafras (integração)", () => {
         origem: "MANUAL",
         usuarioId: fixture.usuarioId,
         conciliado: true,
-        safraId: safra.id,
+        rateios: { create: [{ dimensao: "SAFRA", safraId: safra.id, percentual: 100 }] },
       },
     });
     await prisma.lancamentoBancario.create({
@@ -129,7 +130,7 @@ describe("listarComparativoSafras (integração)", () => {
         origem: "MANUAL",
         usuarioId: fixture.usuarioId,
         conciliado: true,
-        safraId: safra.id,
+        rateios: { create: [{ dimensao: "SAFRA", safraId: safra.id, percentual: 100 }] },
       },
     });
 
@@ -179,7 +180,7 @@ describe("listarComparativoSafras (integração)", () => {
         origem: "MANUAL",
         usuarioId: fixture.usuarioId,
         conciliado: true,
-        safraId: safra.id,
+        rateios: { create: [{ dimensao: "SAFRA", safraId: safra.id, percentual: 100 }] },
       },
     });
 
@@ -201,6 +202,52 @@ describe("listarComparativoSafras (integração)", () => {
     const linha = (await listarComparativoSafras(fixture.sessao)).find((l) => l.safraId === safra.id);
     expect(linha?.realizado).toBe(-600);
     expect(linha?.projetado).toBe(900);
+  });
+
+  test("título rateado 60/40 entre duas safras: a safra recebe só a fração dela no realizado", async () => {
+    const criar = (nome: string) =>
+      prisma.safra.create({
+        data: {
+          filialId: fixture.filialId,
+          nome,
+          status: "EM_ANDAMENTO",
+          dataInicio: new Date("2029-01-01T00:00:00Z"),
+          dataFim: new Date("2029-06-30T00:00:00Z"),
+        },
+      });
+    const s1 = await criar("Safra Rateio 1");
+    const s2 = await criar("Safra Rateio 2");
+    const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
+      contraparteId: fixture.fornecedorId,
+      documento: `ORCSAF-RAT-${Date.now()}`,
+      dataEmissao: new Date(),
+      dataCompetencia: new Date(),
+      categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [
+        { id: s1.id, percentual: 60 },
+        { id: s2.id, percentual: 40 },
+      ],
+      rateioProjeto: [],
+      contaBancariaId: fixture.contaBancariaId,
+      formaPagamento: "",
+      parcelas: [{ numero: 1, dataVencimento: new Date("2029-02-10T00:00:00Z"), valorOriginal: 1000 }],
+    });
+    const baixa = await registrarBaixa(fixture.sessao, titulo.parcelas[0].id, {
+      data: new Date("2029-02-12T00:00:00Z"),
+      valorPago: 1000,
+      valorJuros: 0,
+      valorMulta: 0,
+      valorDesconto: 0,
+      contaBancariaId: fixture.contaBancariaId,
+    });
+    await aprovarBaixa(fixture.sessaoAdmin, baixa.id);
+    await prisma.lancamentoBancario.updateMany({ where: { baixaId: baixa.id }, data: { conciliado: true } });
+
+    const linhas = await listarComparativoSafras(fixture.sessao);
+    expect(linhas.find((l) => l.safraId === s1.id)?.realizado).toBe(-600);
+    expect(linhas.find((l) => l.safraId === s2.id)?.realizado).toBe(-400);
   });
 
   test("safra sem orçamento salvo aparece com orcado 0, não é omitida", async () => {
