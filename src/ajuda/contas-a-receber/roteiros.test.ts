@@ -9,9 +9,10 @@ import { ajudaContasAReceber } from "./index";
 const { roteiros, cenas } = ajudaContasAReceber;
 
 describe("roteiros de Contas a receber", () => {
-  test("são os 8 roteiros, com ids únicos", () => {
+  test("são os 9 roteiros, com ids únicos", () => {
     expect(roteiros.map((r) => r.id)).toEqual([
       "cadastrar-titulo",
+      "dividir-dimensao",
       "receber-parcela",
       "estornar-baixa",
       "tratar-rejeitada",
@@ -20,6 +21,14 @@ describe("roteiros de Contas a receber", () => {
       "cancelar-parcela",
       "encontrar-exportar",
     ]);
+  });
+
+  test("dividir-dimensao divide o centro de lucro do exemplo", () => {
+    const roteiro = roteiros.find((r) => r.id === "dividir-dimensao")!;
+    const html = renderToStaticMarkup(
+      createElement(cenas.lista, { valores: valoresAte(roteiro, roteiro.passos.length - 1) }),
+    );
+    expect(html).toContain("Grãos 50% (R$ 22.500,00) · Pecuária 50% (R$ 22.500,00)");
   });
 
   test("a réplica mostra a tela de receber com o exemplo dela", () => {

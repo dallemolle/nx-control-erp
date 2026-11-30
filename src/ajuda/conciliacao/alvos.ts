@@ -16,6 +16,14 @@ export const ALVOS = {
     "l4.confirmar",
   ],
   importar: ["imp.conta", "imp.arquivo", "imp.importar", "imp.resumo"],
-  criar: ["criar.descricao", "criar.classificacao", "criar.comprovante", "criar.categoria", "criar.salvar"],
+  criar: [
+    "criar.descricao",
+    "criar.classificacao",
+    "criar.comprovante",
+    "criar.categoria",
+    "criar.centroCusto",
+    "criar.dividir",
+    "criar.salvar",
+  ],
   grupo: ["grupo.linhas", "grupo.lancamentos", "grupo.totais", "grupo.conciliar"],
 } as const;

@@ -42,6 +42,14 @@ export const EXEMPLO = {
     motivoRejeicao: "Comprovante sem juros: o boleto foi pago por R$ 1.000,00",
     motivoDispensa: "Boleto não foi pago: o fornecedor vai emitir outro",
   },
+  rateio: {
+    dimensao: "centroCusto",
+    rotulo: "Centro de custo",
+    linhas: [
+      { nome: "Lavoura", percentual: "50,00", valorFormatado: "R$ 1.500,00" },
+      { nome: "Pomar", percentual: "50,00", valorFormatado: "R$ 1.500,00" },
+    ],
+  },
   outrosTitulos: [
     {
       documento: "Fatura 556",

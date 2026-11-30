@@ -42,6 +42,14 @@ export const EXEMPLO = {
     motivoRejeicao: "PIX não entrou no extrato do Sicredi",
     motivoDispensa: "Cliente não pagou: o PIX foi agendado e cancelado",
   },
+  rateio: {
+    dimensao: "centroLucro",
+    rotulo: "Centro de lucro",
+    linhas: [
+      { nome: "Grãos", percentual: "50,00", valorFormatado: "R$ 22.500,00" },
+      { nome: "Pecuária", percentual: "50,00", valorFormatado: "R$ 22.500,00" },
+    ],
+  },
   outrosTitulos: [
     {
       documento: "PV-12",

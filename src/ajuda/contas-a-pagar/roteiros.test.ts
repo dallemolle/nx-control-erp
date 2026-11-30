@@ -11,9 +11,10 @@ import { ajudaContasAPagar } from "./index";
 const { roteiros, cenas } = ajudaContasAPagar;
 
 describe("roteiros de Contas a pagar", () => {
-  test("são os 8 roteiros, com ids únicos", () => {
+  test("são os 9 roteiros, com ids únicos", () => {
     expect(roteiros.map((r) => r.id)).toEqual([
       "cadastrar-titulo",
+      "dividir-dimensao",
       "pagar-parcela",
       "estornar-baixa",
       "tratar-rejeitada",
@@ -22,6 +23,25 @@ describe("roteiros de Contas a pagar", () => {
       "cancelar-parcela",
       "encontrar-exportar",
     ]);
+  });
+
+  test("dividir-dimensao mostra a divisão do exemplo na cena e no detalhe da lista", () => {
+    const roteiro = roteiros.find((r) => r.id === "dividir-dimensao")!;
+    const passos = roteiro.passos;
+    const antes = renderToStaticMarkup(createElement(cenas.novoTitulo, { valores: valoresAte(roteiro, 1) }));
+    expect(antes).toContain("Dividir");
+    expect(antes).not.toContain("Total: 100,00%");
+    const dividido = renderToStaticMarkup(
+      createElement(cenas.novoTitulo, { valores: valoresAte(roteiro, passos.length - 3) }),
+    );
+    expect(dividido).toContain("Lavoura");
+    expect(dividido).toContain("Pomar");
+    expect(dividido).toContain("R$ 1.500,00");
+    expect(dividido).toContain("Total: 100,00%");
+    const lista = renderToStaticMarkup(
+      createElement(cenas.lista, { valores: valoresAte(roteiro, passos.length - 1) }),
+    );
+    expect(lista).toContain("Lavoura 50% (R$ 1.500,00) · Pomar 50% (R$ 1.500,00)");
   });
 
   test("a chave de acesso do exemplo passa na validação da tela real", () => {

@@ -44,6 +44,8 @@ export const LANCAMENTOS = [
     classificacao: "Fiscal",
     comprovante: "1234",
     descricao: "NF-e 1234 · Agro Insumos Ltda · parcela 2/3",
+    /** A baixa mostra as dimensões do título, com o rateio dele. */
+    dimensoes: "Centro de custo: Lavoura 50% · Pomar 50% · Safra: 2025/26",
   },
   {
     data: "18/11/2026",

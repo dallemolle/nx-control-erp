@@ -7,6 +7,7 @@ import {
   Alvo,
   BotaoSimulado,
   CampoSimulado,
+  DimensaoSimulada,
   JanelaSimulada,
   SelectSimulado,
 } from "@/components/ajuda/campos-simulados";
@@ -184,10 +185,10 @@ export function CenaCriar({ valores }: PropsCena) {
         rotulo="Categoria financeira"
         valor={valores["criar.categoria"] ?? "Nenhuma"}
       />
-      <SelectSimulado rotulo="Centro de custo" valor="Nenhum" />
-      <SelectSimulado rotulo="Centro de lucro" valor="Nenhum" />
-      <SelectSimulado rotulo="Safra" valor="Nenhuma" />
-      <SelectSimulado rotulo="Projeto" valor="Nenhum" />
+      <DimensaoSimulada alvo="criar.centroCusto" alvoDividir="criar.dividir" rotulo="Centro de custo" valor="Nenhum" />
+      <DimensaoSimulada rotulo="Centro de lucro" valor="Nenhum" />
+      <DimensaoSimulada rotulo="Safra" valor="Nenhuma" />
+      <DimensaoSimulada rotulo="Projeto" valor="Nenhum" />
       <BotaoSimulado alvo="criar.salvar" largo>
         Salvar
       </BotaoSimulado>
