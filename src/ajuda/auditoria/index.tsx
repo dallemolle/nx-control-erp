@@ -4,23 +4,33 @@ import type { ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alvo, BotaoSimulado, CampoSimulado, SelectSimulado } from "@/components/ajuda/campos-simulados";
 import { rotuloAcaoAuditoria, rotuloEntidadeAuditoria } from "@/lib/auditoria/rotulos";
+import {
+  ehCriacao,
+  mudancasDoRegistro,
+  registroDaAuditoria,
+  resumoDoRegistro,
+  type LogParaLeitura,
+  type NomesDaAuditoria,
+} from "@/lib/auditoria/mudancas";
 import { construtorDeRoteiros, type DefinicaoAjuda, type PropsCena, type Valores } from "@/ajuda/tipos";
 import { NOVO_CUSTO_ACAI } from "@/ajuda/frutas";
 import { NOVO_CUSTO_ENERGIA } from "@/ajuda/insumos";
 import { FILIAL_ATIVA, LUCIA, OUTRA_FILIAL, VOCE } from "@/ajuda/usuarios/exemplo";
 
-// Espelho de src/app/(dashboard)/auditoria/page.tsx, barra-de-filtros.tsx e paginacao.tsx. Mudou um filtro, coluna ou
-// rótulo lá? Ajuste aqui também.
+// Espelho de src/app/(dashboard)/auditoria/page.tsx, tabela-auditoria.tsx, barra-de-filtros.tsx e paginacao.tsx. Mudou
+// um filtro, coluna ou rótulo lá? Ajuste aqui também.
 
 /**
  * Exemplo: em 22/11/2026, a Lúcia Martins (a contadora, perfil Auditor, da ajuda de Usuários) confere o que mudou na
  * Empresa Demonstração. Os registros são as alterações que as outras ajudas contaram: o custo do açaí e da energia,
  * a taxa de débito da Cartões Rurais, a categoria Taxas de cartão, a Rita e o Pedro em Usuários, a Configuração de
- * produção e uma baixa aprovada pelo Carlos na outra filial. Como o banco grava: só os campos que mudaram, em JSON.
- * Mais recentes primeiro. Fictício e fixo.
+ * produção e uma baixa aprovada pelo Carlos na outra filial. Como o banco grava: só os campos que mudaram, em JSON;
+ * a tela os traduz com as mesmas funções de src/lib/auditoria/mudancas.ts. Mais recentes primeiro. Fictício e fixo.
  */
 export type RegistroExemplo = {
   chave: string;
+  /** Id do registro alterado, como o banco grava. */
+  entidadeId: string;
   dia: string;
   hora: string;
   usuario: string;
@@ -37,6 +47,7 @@ const CARLOS = "Carlos Lima";
 export const REGISTROS: readonly RegistroExemplo[] = [
   {
     chave: "rita",
+    entidadeId: "cmj1a0rita0001ue1x7b3k9m2p",
     dia: "21/11/2026",
     hora: "21:40:12",
     usuario: VOCE.nome,
@@ -48,6 +59,7 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
   {
     chave: "pedro",
+    entidadeId: "cmj1a0pedro0002ue1x4c8n6q1r",
     dia: "21/11/2026",
     hora: "16:05:31",
     usuario: VOCE.nome,
@@ -59,6 +71,7 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
   {
     chave: "operadora",
+    entidadeId: "cmh9k4op00007l8v3g2t5y8wd",
     dia: "21/11/2026",
     hora: "14:22:09",
     usuario: MARIA,
@@ -72,6 +85,7 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
   {
     chave: "categoria",
+    entidadeId: "cmh7q2x0a0006l8v3h4m9s2vb",
     dia: "21/11/2026",
     hora: "11:47:55",
     usuario: MARIA,
@@ -83,6 +97,7 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
   {
     chave: "acai",
+    entidadeId: "cmh2f1acai0001l8v3j6d7z4xa",
     dia: "21/11/2026",
     hora: "09:15:40",
     usuario: VOCE.nome,
@@ -94,6 +109,7 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
   {
     chave: "energia",
+    entidadeId: "cmh2f2ener0003l8v3k8e1c5ya",
     dia: "21/11/2026",
     hora: "09:10:03",
     usuario: VOCE.nome,
@@ -105,6 +121,7 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
   {
     chave: "baixa",
+    entidadeId: "cmi3v8bx00009m5w7q1a6d3ze",
     dia: "20/11/2026",
     hora: "17:30:48",
     usuario: CARLOS,
@@ -116,6 +133,7 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
   {
     chave: "configuracao",
+    entidadeId: "cmh0c3conf0001l8v3p2w9r6tc",
     dia: "19/11/2026",
     hora: "08:02:27",
     usuario: VOCE.nome,
@@ -127,8 +145,33 @@ export const REGISTROS: readonly RegistroExemplo[] = [
   },
 ];
 
+/** Os nomes que a tela buscaria na hora para os registros do exemplo (chave de resolvedor → id → nome). */
+export const NOMES_DO_EXEMPLO: NomesDaAuditoria = {
+  nomes: {
+    Fruta: { cmh2f1acai0001l8v3j6d7z4xa: "Açaí" },
+    Insumo: { cmh2f2ener0003l8v3k8e1c5ya: "Energia elétrica" },
+    OperadoraCartao: { cmh9k4op00007l8v3g2t5y8wd: "Cartões Rurais" },
+    UsuarioEmpresa: { cmj1a0rita0001ue1x7b3k9m2p: "Rita", cmj1a0pedro0002ue1x4c8n6q1r: "Pedro" },
+    CategoriaFinanceira: {
+      cmh7q2x0a0006l8v3h4m9s2vb: "Taxas de cartão",
+      cmh7q2x0a0004l8v3d9k1p6sz: "Despesas financeiras",
+      cmh7q2x0a0002l8v3f5j8w1ty: "Compra de frutas",
+    },
+    Baixa: { cmi3v8bx00009m5w7q1a6d3ze: "NF 4512 · parcela 1/1" },
+    LancamentoBancario: { cmi3v8r1t0012m5w7b2n4c9qe: "Pagamento NF 4512" },
+    ConfiguracaoProducao: { cmh0c3conf0001l8v3p2w9r6tc: "Configuração de produção" },
+  },
+  links: {
+    Fruta: { cmh2f1acai0001l8v3j6d7z4xa: "/frutas" },
+    Insumo: { cmh2f2ener0003l8v3k8e1c5ya: "/insumos" },
+  },
+};
+
 export const ALVOS = {
   lista: [
+    "painel",
+    "painel.campos",
+    "linha.registro",
     "filtro.entidade",
     "filtro.usuario",
     "filtro.de",
@@ -139,8 +182,6 @@ export const ALVOS = {
     "tabela",
     "linha.quem",
     "linha.acao",
-    "linha.anterior",
-    "linha.novo",
     "linha.rita",
     "paginacao",
   ],
@@ -170,8 +211,59 @@ export function registrosDoRoteiro(valores: Valores): RegistroExemplo[] {
   );
 }
 
-function json(valor: Record<string, unknown> | null): string {
-  return valor ? JSON.stringify(valor) : "—";
+function paraLeitura(r: RegistroExemplo): LogParaLeitura {
+  return { entidade: r.entidade, entidadeId: r.entidadeId, acao: r.acao, valorAnterior: r.anterior, valorNovo: r.novo };
+}
+
+/** Painel lateral do registro (espelho de PainelDoRegistro em tabela-auditoria.tsx), mostrado abaixo da lista. */
+function PainelSimulado({ registro }: { registro: RegistroExemplo }) {
+  const log = paraLeitura(registro);
+  const alterado = registroDaAuditoria(log, NOMES_DO_EXEMPLO);
+  const mudancas = mudancasDoRegistro(log, NOMES_DO_EXEMPLO);
+  const criacao = ehCriacao(log);
+  const entidade = rotuloEntidadeAuditoria(registro.entidade);
+  return (
+    <Alvo nome="painel" className="space-y-3 rounded-lg border p-4">
+      <div className="space-y-1">
+        <p className="text-base font-semibold leading-snug">
+          {entidade} · {alterado.nome}
+        </p>
+        {alterado.link && <p className="text-sm text-primary underline underline-offset-3">Abrir</p>}
+        <p className="text-sm text-muted-foreground">
+          {[
+            rotuloAcaoAuditoria(registro.acao),
+            registro.usuario,
+            `${registro.dia}, ${registro.hora}`,
+            registro.filial,
+          ].join(" · ")}
+        </p>
+      </div>
+      <Alvo nome="painel.campos" className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Campo</TableHead>
+              {!criacao && <TableHead>Antes</TableHead>}
+              <TableHead>Depois</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {mudancas.map((m, i) => (
+              <TableRow key={`${m.rotulo}-${i}`}>
+                <TableCell className="align-top text-xs font-medium whitespace-normal">{m.rotulo}</TableCell>
+                {!criacao && (
+                  <TableCell className="align-top text-xs whitespace-normal text-muted-foreground">
+                    {m.antes ?? "—"}
+                  </TableCell>
+                )}
+                <TableCell className="align-top text-xs whitespace-normal">{m.depois}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Alvo>
+    </Alvo>
+  );
 }
 
 function Filtro({ alvo, rotulo, valor }: { alvo?: string; rotulo: string; valor: string }) {
@@ -195,6 +287,7 @@ function Celula({ alvo, children, className }: { alvo?: string; children: ReactN
 
 function CenaLista({ valores }: PropsCena) {
   const registros = registrosDoRoteiro(valores);
+  const painel = REGISTROS.find((r) => r.chave === valores["painel"]);
   return (
     <div className="space-y-6">
       <div>
@@ -250,8 +343,8 @@ function CenaLista({ valores }: PropsCena) {
               <TableHead>Filial</TableHead>
               <TableHead>Entidade</TableHead>
               <TableHead>Ação</TableHead>
-              <TableHead>Valor anterior</TableHead>
-              <TableHead>Valor novo</TableHead>
+              <TableHead>Registro</TableHead>
+              <TableHead>O que mudou</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -270,24 +363,20 @@ function CenaLista({ valores }: PropsCena) {
                   <Celula alvo={acai ? "linha.acao" : undefined} className="text-xs">
                     {rotuloAcaoAuditoria(r.acao)}
                   </Celula>
-                  <Celula
-                    alvo={acai ? "linha.anterior" : undefined}
-                    className="max-w-56 truncate text-xs text-muted-foreground"
-                  >
-                    {json(r.anterior)}
+                  <Celula alvo={acai ? "linha.registro" : undefined} className="max-w-56 truncate text-xs">
+                    {registroDaAuditoria(paraLeitura(r), NOMES_DO_EXEMPLO).nome}
                   </Celula>
-                  <Celula
-                    alvo={acai ? "linha.novo" : undefined}
-                    className="max-w-56 truncate text-xs text-muted-foreground"
-                  >
-                    {json(r.novo)}
-                  </Celula>
+                  <TableCell className="max-w-72 truncate text-xs text-muted-foreground">
+                    {resumoDoRegistro(paraLeitura(r), NOMES_DO_EXEMPLO)}
+                  </TableCell>
                 </TableRow>
               );
             })}
           </TableBody>
         </Table>
       </Alvo>
+
+      {painel && <PainelSimulado registro={painel} />}
 
       <Alvo nome="paginacao" className="flex items-center justify-end gap-2">
         <span className="text-xs text-muted-foreground">Página 1 de 1</span>
@@ -357,27 +446,28 @@ export const ajudaAuditoria: DefinicaoAjuda = {
         },
         {
           cena: "lista",
-          alvo: "linha.anterior",
-          instrucao: "Leia o valor anterior",
+          alvo: "linha.registro",
+          instrucao: "Abra o registro",
           explicacao:
-            "Só os campos que mudaram, com o nome interno do campo. Aqui, custoPadraoKg: 4, ou seja, R$ 4,00/kg. " +
-            "Num registro criado, o anterior fica “—”.",
-          dica:
-            "Texto longo aparece cortado na tela. Para ler inteiro, exporte (próximo roteiro). Campos que guardam " +
-            "outro registro mostram o código dele, não o nome.",
+            "Clique na linha. O painel mostra o registro alterado e, para título, parcela, OP, pedido e tema, o " +
+            "link Abrir.",
+          preenche: { painel: "acai" },
         },
         {
           cena: "lista",
-          alvo: "linha.novo",
-          instrucao: "Leia o valor novo",
-          explicacao: `custoPadraoKg: ${NOVO_CUSTO_ACAI}, ou seja, R$ 4,20/kg. Mistério resolvido.`,
+          alvo: "painel.campos",
+          instrucao: "Leia campo a campo",
+          explicacao:
+            "Antes e depois de cada campo que mudou, em português e formatado: Custo padrão (kg) de R$ 4,00 para " +
+            "R$ 4,20. Num registro criado só há a coluna Depois.",
+          dica: "Campos que apontam para outro registro mostram o nome dele; se ele foi excluído, aparece “(excluído)”.",
         },
         {
           cena: "lista",
           alvo: "filtro.limpar",
           instrucao: "Clique em “Limpar filtros”",
           explicacao: "Volta a mostrar tudo. Os filtros ficam no endereço da página: dá para mandar o link a alguém.",
-          preenche: { "filtro.entidade": "" },
+          preenche: { "filtro.entidade": "", painel: "" },
         },
       ],
       eDepois: {
@@ -435,7 +525,7 @@ export const ajudaAuditoria: DefinicaoAjuda = {
     roteiro({
       id: "exportar",
       titulo: "Exportar para o contador",
-      quandoUsar: "Para entregar o histórico a alguém de fora, ou para ler os valores inteiros.",
+      quandoUsar: "Para entregar o histórico a alguém de fora.",
       quemPode: QUEM_PODE,
       passos: [
         {
@@ -450,9 +540,9 @@ export const ajudaAuditoria: DefinicaoAjuda = {
           alvo: "export.links",
           instrucao: "Escolha o formato",
           explicacao:
-            "Excel e CSV trazem a coluna “ID do registro” (o código do título, da fruta…) e os valores anterior e " +
-            "novo inteiros. O PDF traz os filtros usados no cabeçalho.",
-          dica: "Para conferir valores com cuidado, prefira o Excel: no PDF o texto longo quebra em várias linhas.",
+            "Excel e CSV trazem as colunas Registro e O que mudou e, no fim, o ID do registro e os valores " +
+            "anterior e novo em JSON, para conferência técnica. O PDF traz só as colunas legíveis e os filtros " +
+            "usados no cabeçalho.",
         },
         {
           cena: "lista",
