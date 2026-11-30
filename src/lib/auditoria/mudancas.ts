@@ -266,10 +266,12 @@ export function registroDaAuditoria(log: LogParaLeitura, n: NomesDaAuditoria): R
     const link = links && Object.hasOwn(links, log.entidadeId) ? links[log.entidadeId] : undefined;
     return { nome: porId[log.entidadeId], excluido: false, ...(link ? { link } : {}) };
   }
-  const anterior = comoObjeto(log.valorAnterior);
-  for (const campo of ["nome", "documento", "descricao"]) {
-    const v = anterior?.[campo];
-    if (typeof v === "string" && v.trim()) return { nome: v, excluido: true };
+  for (const valor of [log.valorAnterior, log.valorNovo]) {
+    const o = comoObjeto(valor);
+    for (const campo of ["nome", "documento", "descricao"]) {
+      const v = o?.[campo];
+      if (typeof v === "string" && v.trim()) return { nome: v, excluido: true };
+    }
   }
   return { nome: "Registro excluído", excluido: true };
 }

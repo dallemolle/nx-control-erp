@@ -223,6 +223,12 @@ describe("registroDaAuditoria", () => {
     expect(registroDaAuditoria(l({ descricao: "Tarifa" }), nomes)).toEqual({ nome: "Tarifa", excluido: true });
     expect(registroDaAuditoria(l(null), nomes)).toEqual({ nome: "Registro excluído", excluido: true });
   });
+  it("ausente em log de criação: usa o valor novo; o anterior vence quando ambos têm", () => {
+    const criar = log({ entidade: "Titulo", acao: "CRIAR", valorAnterior: null, valorNovo: { documento: "RF-1" } });
+    expect(registroDaAuditoria(criar, nomes)).toEqual({ nome: "RF-1", excluido: true });
+    const ambos = log({ entidade: "Fruta", valorAnterior: { nome: "Antigo" }, valorNovo: { nome: "Novo" } });
+    expect(registroDaAuditoria(ambos, nomes)).toEqual({ nome: "Antigo", excluido: true });
+  });
   it("conciliação busca na linha do extrato", () => {
     expect(entidadeDoRegistro("Conciliacao")).toBe("LinhaExtrato");
     expect(entidadeDoRegistro("Cliente")).toBe("Cliente");
