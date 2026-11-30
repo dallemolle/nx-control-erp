@@ -35,6 +35,7 @@ describe("importação de títulos via CSV", () => {
   });
 
   afterAll(async () => {
+    await prisma.rateioTitulo.deleteMany({ where: { centroCustoId } });
     await prisma.centroCusto.delete({ where: { id: centroCustoId } });
     await limparFixtureFinanceiro(fixture);
     await prisma.$disconnect();
@@ -65,6 +66,20 @@ describe("importação de títulos via CSV", () => {
 
     const linhas = await validarCsv(fixture.sessao, "PAGAR", csv);
     expect(linhas[0].erros).toEqual([]);
+  });
+
+  test("confirmarImportacao com código de centro de custo grava uma linha de rateio de 100%", async () => {
+    const csv = [
+      cabecalho(),
+      `${fornecedorCnpj},NF-CSV-RATEIO,2026-08-01,2026-08-01,${categoriaNome},${centroCustoCodigo},,,,,,,1,2026-09-01,90.00`,
+    ].join("\n");
+    const linhas = await validarCsv(fixture.sessao, "PAGAR", csv);
+    expect(linhas[0].erros).toEqual([]);
+    const [titulo] = await confirmarImportacao(fixture.sessao, "PAGAR", linhas);
+    const rateio = await prisma.rateioTitulo.findMany({ where: { tituloId: titulo.id } });
+    expect(rateio).toHaveLength(1);
+    expect(rateio[0]).toMatchObject({ dimensao: "CENTRO_CUSTO", centroCustoId });
+    expect(Number(rateio[0].percentual)).toBe(100);
   });
 
   test("validarCsv reporta erro claro quando CNPJ/CPF não é encontrado", async () => {

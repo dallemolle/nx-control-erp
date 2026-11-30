@@ -148,7 +148,10 @@ export async function textosDoRateio(db: ClientePrisma, rateio: RateioPorDimensa
     if (linhas.length === 0) continue;
     const registros = await nomesDaDimensao(db, dimensao, linhas.map((l) => l.id));
     const nomes = new Map(registros.map((r) => [r.id, r.nome]));
-    textos[CAMPO_RATEIO[dimensao]] = textoDoRateio(linhas, (id) => nomes.get(id) ?? id);
+    const nome = (id: string) => nomes.get(id) ?? id;
+    // Por nome: as linhas vêm do banco em ordem de id (uuid), e o texto da auditoria tem de ser estável.
+    const porNome = [...linhas].sort((a, b) => nome(a.id).localeCompare(nome(b.id), "pt-BR"));
+    textos[CAMPO_RATEIO[dimensao]] = textoDoRateio(porNome, nome);
   }
   return textos;
 }

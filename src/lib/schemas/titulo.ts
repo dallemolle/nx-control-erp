@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { camposRateio } from "./rateio";
 import { CLASSIFICACAO_FISCAL, SEM_VALOR, TIPO_COMPROVANTE } from "./enums";
 import { normalizarChaveAcesso, validarComprovante } from "@/lib/classificacaoFiscal";
 
@@ -14,10 +15,7 @@ const camposComuns = {
   dataEmissao: z.coerce.date(),
   dataCompetencia: z.coerce.date(),
   categoriaFinanceiraId: z.string().trim().min(1, "Selecione a categoria financeira"),
-  centroCustoId: z.string().trim().optional().or(z.literal("")),
-  centroLucroId: z.string().trim().optional().or(z.literal("")),
-  safraId: z.string().trim().optional().or(z.literal("")),
-  projetoId: z.string().trim().optional().or(z.literal("")),
+  ...camposRateio,
   contaBancariaId: z.string().trim().optional().or(z.literal("")),
   formaPagamento: z.string().trim().optional().or(z.literal("")),
   // Sem `.default()`: o service distingue "omitido" para aplicar o padrão da contraparte.

@@ -5,6 +5,7 @@ import { requireAlteracaoFilial, requirePermission } from "@/server/auth/permiss
 import { registrarAuditoria, type ClientePrisma } from "@/server/audit/registrar";
 import type { SessaoAtiva } from "@/server/auth/sessao";
 import type { DadosEditaveisRecepcao, RecepcaoFormValues } from "@/lib/schemas/recepcao";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { calcularRecepcao } from "@/lib/producao/recepcao";
 import { calcularValidade, prefixoDoLote, proximoCodigoDeLote } from "@/lib/producao/lote";
 import { documentoDoTituloDaRecepcao, romaneioNoTitulo, type RomaneioNoTitulo } from "@/lib/producao/romaneioNoTitulo";
@@ -156,7 +157,10 @@ export async function criarRecepcao(sessao: SessaoAtiva, dados: RecepcaoFormValu
               dataEmissao: dados.data,
               dataCompetencia: dados.data,
               categoriaFinanceiraId: configuracao.categoriaCompraFrutoId!,
-              safraId: dados.safraId ?? "",
+              rateioCentroCusto: [],
+              rateioCentroLucro: [],
+              rateioSafra: rateioUnico(dados.safraId),
+              rateioProjeto: [],
               classificacaoFiscal: classificacao,
               tipoComprovante: classificacao === "FISCAL" ? "NF_PRODUTOR" : "RECIBO",
               numeroDocumentoFiscal: classificacao === "FISCAL" ? (dados.numeroNotaProdutor ?? "") : "",

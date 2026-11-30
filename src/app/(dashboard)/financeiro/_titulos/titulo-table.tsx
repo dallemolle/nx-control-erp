@@ -19,6 +19,7 @@ import { TituloDialogForm, paraInputDate, type TituloEditavel } from "./titulo-d
 import type { ParcelaParaBaixa } from "./baixa-dialog";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
+import { idUnico, type DimensaoRateio, type RateioPorDimensao } from "@/lib/financeiro/rateio";
 
 type ParcelaLinha = {
   id: string;
@@ -44,14 +45,9 @@ type TituloLinha = {
   dataCompetencia: Date;
   categoriaFinanceiraId: string;
   categoriaFinanceira: { nome: string };
-  centroCustoId: string | null;
-  centroCusto: { nome: string } | null;
-  centroLucroId: string | null;
-  centroLucro: { nome: string } | null;
-  safraId: string | null;
-  safra: { nome: string } | null;
-  projetoId: string | null;
-  projeto: { nome: string } | null;
+  rateio: RateioPorDimensao;
+  /** Texto de cada dimensão: "Lavoura", "Lavoura 50% · Pomar 50%" ou "" sem rateio. */
+  rateioTextos: Record<DimensaoRateio, string>;
   contaBancariaId: string | null;
   contaBancaria: { tipo: string; agencia: string; conta: string; banco: { nome: string } } | null;
   formaPagamento: string | null;
@@ -94,10 +90,11 @@ function tituloParaFormulario(titulo: TituloLinha): TituloEditavel {
     dataEmissao: paraInputDate(titulo.dataEmissao),
     dataCompetencia: paraInputDate(titulo.dataCompetencia),
     categoriaFinanceiraId: titulo.categoriaFinanceiraId,
-    centroCustoId: titulo.centroCustoId,
-    centroLucroId: titulo.centroLucroId,
-    safraId: titulo.safraId,
-    projetoId: titulo.projetoId,
+    // Edição ainda de valor único (a Tarefa 8 traz o editor de rateio): título dividido não tem valor único.
+    rateioCentroCusto: idUnico(titulo.rateio.CENTRO_CUSTO),
+    rateioCentroLucro: idUnico(titulo.rateio.CENTRO_LUCRO),
+    rateioSafra: idUnico(titulo.rateio.SAFRA),
+    rateioProjeto: idUnico(titulo.rateio.PROJETO),
     contaBancariaId: titulo.contaBancariaId,
     formaPagamento: titulo.formaPagamento,
     classificacaoFiscal: titulo.classificacaoFiscal,
@@ -214,19 +211,19 @@ export function TituloTable({
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Centro de custo:</dt>
-                        <dd>{titulo.centroCusto?.nome ?? "—"}</dd>
+                        <dd>{titulo.rateioTextos.CENTRO_CUSTO || "—"}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Centro de lucro:</dt>
-                        <dd>{titulo.centroLucro?.nome ?? "—"}</dd>
+                        <dd>{titulo.rateioTextos.CENTRO_LUCRO || "—"}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Safra:</dt>
-                        <dd>{titulo.safra?.nome ?? "—"}</dd>
+                        <dd>{titulo.rateioTextos.SAFRA || "—"}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Projeto:</dt>
-                        <dd>{titulo.projeto?.nome ?? "—"}</dd>
+                        <dd>{titulo.rateioTextos.PROJETO || "—"}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt className="text-muted-foreground">Conta bancária:</dt>

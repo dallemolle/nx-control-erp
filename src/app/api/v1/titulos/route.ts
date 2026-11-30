@@ -6,6 +6,7 @@ import {
   resolverCodigoOpcional,
   resolverContaBancariaOpcional,
 } from "@/server/services/resolucaoCadastros";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { tituloSchema } from "@/lib/schemas/titulo";
 import { criarTitulo, listarTitulosPaginado } from "@/server/services/titulo";
 import { requirePermission } from "@/server/auth/permissions";
@@ -113,10 +114,10 @@ export async function POST(request: Request): Promise<Response> {
       dataEmissao: corpo.dataEmissao,
       dataCompetencia: corpo.dataCompetencia,
       categoriaFinanceiraId,
-      centroCustoId,
-      centroLucroId,
-      safraId,
-      projetoId,
+      rateioCentroCusto: rateioUnico(centroCustoId),
+      rateioCentroLucro: rateioUnico(centroLucroId),
+      rateioSafra: rateioUnico(safraId),
+      rateioProjeto: rateioUnico(projetoId),
       contaBancariaId,
       formaPagamento: corpo.formaPagamento,
       classificacaoFiscal: corpo.classificacaoFiscal,

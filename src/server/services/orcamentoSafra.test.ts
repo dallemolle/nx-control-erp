@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { criarFixtureFinanceiro, limparFixtureFinanceiro, type FixtureFinanceiro } from "./financeiroTestFixtures";
 import { criarTitulo } from "./titulo";
@@ -138,10 +139,10 @@ describe("listarComparativoSafras (integração)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: safra.id,
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: rateioUnico(safra.id),
+      rateioProjeto: [],
       contaBancariaId: fixture.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date("2027-01-15T00:00:00Z"), valorOriginal: 800 }],
@@ -188,10 +189,10 @@ describe("listarComparativoSafras (integração)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: safra.id,
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: rateioUnico(safra.id),
+      rateioProjeto: [],
       contaBancariaId: fixture.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date("2027-06-30T00:00:00Z"), valorOriginal: 900 }],

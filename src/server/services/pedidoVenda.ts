@@ -32,6 +32,9 @@ import {
   SELECT_SITUACAO_LOTE,
 } from "./estoque";
 import { criarTituloInterno } from "./titulo";
+
+/** Títulos de venda e de taxa não têm dimensões. */
+const SEM_RATEIO = { rateioCentroCusto: [], rateioCentroLucro: [], rateioSafra: [], rateioProjeto: [] };
 import { efetivarBaixa } from "./baixa";
 import { condicoesDaOperadora } from "./operadoraCartao";
 
@@ -235,6 +238,7 @@ export async function criarPedido(sessao: SessaoAtiva, dados: PedidoVendaFormVal
             dataEmissao: dados.data,
             dataCompetencia: dados.data,
             categoriaFinanceiraId: configuracao.categoriaVendaId!,
+            ...SEM_RATEIO,
             contaBancariaId: contaId ?? "",
             formaPagamento: maquininha
               ? descricaoPagamentoCartao(maquininha.modalidade, maquininha.parcelas, maquininha.operadora.nome)
@@ -268,6 +272,7 @@ export async function criarPedido(sessao: SessaoAtiva, dados: PedidoVendaFormVal
               dataEmissao: dados.data,
               dataCompetencia: dados.data,
               categoriaFinanceiraId: maquininha.operadora.categoriaTaxaId,
+              ...SEM_RATEIO,
               contaBancariaId: maquininha.operadora.contaBancariaId,
               formaPagamento: "Taxa da operadora",
               classificacaoFiscal: "GERENCIAL",

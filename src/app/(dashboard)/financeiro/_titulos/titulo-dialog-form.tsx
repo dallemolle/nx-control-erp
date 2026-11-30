@@ -43,10 +43,11 @@ export type TituloEditavel = DocumentoFiscalEditavel & {
   dataEmissao: string;
   dataCompetencia: string;
   categoriaFinanceiraId: string;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
+  /** Id único das dimensões (100% num valor só); o editor de rateio completo vem na Tarefa 8. */
+  rateioCentroCusto: string | null;
+  rateioCentroLucro: string | null;
+  rateioSafra: string | null;
+  rateioProjeto: string | null;
   contaBancariaId: string | null;
   formaPagamento: string | null;
 };
@@ -193,25 +194,25 @@ export function TituloDialogForm({
           <div className="grid grid-cols-2 gap-4">
             {[
               {
-                nome: "centroCustoId",
+                nome: "rateioCentroCusto",
                 label: "Centro de custo",
                 opcoes: centrosCusto,
-                atual: titulo?.centroCustoId,
+                atual: titulo?.rateioCentroCusto,
                 inativo: "inativo" as const,
               },
               {
-                nome: "centroLucroId",
+                nome: "rateioCentroLucro",
                 label: "Centro de lucro",
                 opcoes: centrosLucro,
-                atual: titulo?.centroLucroId,
+                atual: titulo?.rateioCentroLucro,
                 inativo: "inativo" as const,
               },
-              { nome: "safraId", label: "Safra", opcoes: safras, atual: titulo?.safraId, inativo: "inativa" as const },
+              { nome: "rateioSafra", label: "Safra", opcoes: safras, atual: titulo?.rateioSafra, inativo: "inativa" as const },
               {
-                nome: "projetoId",
+                nome: "rateioProjeto",
                 label: "Projeto",
                 opcoes: projetos,
-                atual: titulo?.projetoId,
+                atual: titulo?.rateioProjeto,
                 inativo: "inativo" as const,
               },
             ].map((campo) => (

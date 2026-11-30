@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { contaBancariaSchema } from "@/lib/schemas/contaBancaria";
 import { criarFixtureFinanceiro, limparFixtureFinanceiro, type FixtureFinanceiro } from "./financeiroTestFixtures";
@@ -87,10 +88,10 @@ describe("conta Caixa", () => {
       dataEmissao: new Date("2026-11-09"),
       dataCompetencia: new Date("2026-11-09"),
       categoriaFinanceiraId: fx.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: caixaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date("2026-11-09"), valorOriginal: 80 }],
