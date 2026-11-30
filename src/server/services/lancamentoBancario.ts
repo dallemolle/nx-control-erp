@@ -102,10 +102,10 @@ const ORDEM_LISTAGEM_LANCAMENTOS: Prisma.LancamentoBancarioOrderByWithRelationIn
 
 const SELECT_RATEIO_COM_NOMES = {
   ...SELECT_RATEIO,
-  centroCusto: { select: { nome: true } },
-  centroLucro: { select: { nome: true } },
+  centroCusto: { select: { nome: true, codigo: true } },
+  centroLucro: { select: { nome: true, codigo: true } },
   safra: { select: { nome: true } },
-  projeto: { select: { nome: true } },
+  projeto: { select: { nome: true, codigo: true } },
 } satisfies Prisma.RateioLancamentoSelect;
 
 /** Tela da Tesouraria: o lançamento manual traz o rateio dele; o de baixa, o do título. */
@@ -228,7 +228,7 @@ export async function listarLancamentosPaginado(
 
   const linhas = await prisma.lancamentoBancario.findMany({
     where,
-    include: { contaBancaria: { include: { banco: true } } },
+    include: INCLUDE_LISTAGEM_TELA,
     orderBy: ORDEM_LISTAGEM_LANCAMENTOS,
     ...argumentosDeCursor(paginacao),
   });

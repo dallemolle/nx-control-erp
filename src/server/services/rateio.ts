@@ -104,6 +104,15 @@ export const SELECT_RATEIO = {
   percentual: true,
 } as const;
 
+/** `SELECT_RATEIO` mais código e nome do cadastro de cada dimensão (a safra só tem nome). Resposta da API. */
+export const SELECT_RATEIO_COM_CADASTRO = {
+  ...SELECT_RATEIO,
+  centroCusto: { select: { nome: true, codigo: true } },
+  centroLucro: { select: { nome: true, codigo: true } },
+  safra: { select: { nome: true } },
+  projeto: { select: { nome: true, codigo: true } },
+} as const;
+
 type LinhaDoBanco = {
   dimensao: DimensaoRateio;
   centroCustoId: string | null;

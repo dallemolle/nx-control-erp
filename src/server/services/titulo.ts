@@ -244,10 +244,10 @@ const INCLUDE_LISTAGEM_TITULOS = {
   rateios: {
     select: {
       ...SELECT_RATEIO,
-      centroCusto: { select: { nome: true } },
-      centroLucro: { select: { nome: true } },
+      centroCusto: { select: { nome: true, codigo: true } },
+      centroLucro: { select: { nome: true, codigo: true } },
       safra: { select: { nome: true } },
-      projeto: { select: { nome: true } },
+      projeto: { select: { nome: true, codigo: true } },
     },
   },
   contaBancaria: { include: { banco: true } },
