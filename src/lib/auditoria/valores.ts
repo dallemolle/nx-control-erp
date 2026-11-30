@@ -33,6 +33,7 @@ function paraNumero(valor: unknown): number | null {
 }
 
 function textoSimples(valor: unknown): string {
+  if (Array.isArray(valor) && valor.every((v) => v === null || typeof v !== "object")) return valor.join(", ");
   return typeof valor === "object" ? JSON.stringify(valor) : String(valor);
 }
 

@@ -114,6 +114,7 @@ export function referenciasDoLog(log: LogParaLeitura): Map<string, Set<string>> 
 const UNIDADES: Record<string, { um: string; varios: string; nenhum: string }> = {
   LinhaExtrato: { um: "linha do extrato", varios: "linhas do extrato", nenhum: "nenhuma" },
   LancamentoBancario: { um: "lançamento", varios: "lançamentos", nenhum: "nenhum" },
+  Parcela: { um: "parcela", varios: "parcelas", nenhum: "nenhuma" },
 };
 const UNIDADE_PADRAO = { um: "item", varios: "itens", nenhum: "nenhum" };
 
@@ -136,7 +137,7 @@ function textoDeReferencia(valor: unknown, entidade: string, n: NomesDaAuditoria
 type Contexto = { n: NomesDaAuditoria; criacao: boolean; saida: Mudanca[] };
 
 function folha(def: DefinicaoCampo, rotulo: string, antes: unknown, depois: unknown, c: Contexto): void {
-  if (c.criacao ? !temValor(depois) : iguais(antes, depois)) return;
+  if (c.criacao ? !temValor(depois) || depois === "" : iguais(antes, depois)) return;
 
   if (def.tipo === "listaDeReferencias") {
     const entidade = def.entidade ?? "";
@@ -163,31 +164,54 @@ function uniaoDeChaves(a: Objeto | null, d: Objeto | null): string[] {
   return chaves;
 }
 
+type ItemCasado = { chave: string; nome: string; a?: Objeto; d?: Objeto };
+
+/** Itens com a mesma chave (ex.: duas faixas iguais) casam pela ordem em que aparecem; o nome ganha "(n)". */
+function indexarItens(def: DefinicaoCampo, lista: Objeto[]): Map<string, { item: Objeto; nome: string }> {
+  const campos = typeof def.chave === "string" ? [def.chave] : [...(def.chave ?? [])];
+  const defPrimeiro = filhoDe(def, campos[0]);
+  const base = lista.map((item, i) => ({
+    item,
+    chave: JSON.stringify(campos.map((k) => item[k] ?? null)),
+    nome: def.nomeDoItem ? def.nomeDoItem(item, i + 1) : formatarValorDoCampo(item[campos[0]], defPrimeiro),
+  }));
+  const total = new Map<string, number>();
+  for (const b of base) total.set(b.chave, (total.get(b.chave) ?? 0) + 1);
+  const vistos = new Map<string, number>();
+  const mapa = new Map<string, { item: Objeto; nome: string }>();
+  for (const b of base) {
+    const n = (vistos.get(b.chave) ?? 0) + 1;
+    vistos.set(b.chave, n);
+    const repetido = (total.get(b.chave) ?? 0) > 1;
+    mapa.set(repetido ? `${b.chave}#${n}` : b.chave, { item: b.item, nome: repetido ? `${b.nome} (${n})` : b.nome });
+  }
+  return mapa;
+}
+
 function visitarObjetoPorChave(def: DefinicaoCampo, a: unknown, d: unknown, c: Contexto): void {
-  const chave = def.chave as string;
+  const chaves = typeof def.chave === "string" ? [def.chave] : [...(def.chave ?? [])];
   const listaA = Array.isArray(a) ? a.map(comoObjeto).filter((o): o is Objeto => o !== null) : [];
   const listaD = Array.isArray(d) ? d.map(comoObjeto).filter((o): o is Objeto => o !== null) : [];
-  const defChave = filhoDe(def, chave);
-  const nomeDoItem = (item: Objeto) => formatarValorDoCampo(item[chave], defChave);
-  const idDe = (item: Objeto) => String(item[chave]);
-  const porIdA = new Map(listaA.map((i) => [idDe(i), i]));
-  const porIdD = new Map(listaD.map((i) => [idDe(i), i]));
-  const ids = [...porIdD.keys(), ...[...porIdA.keys()].filter((id) => !porIdD.has(id))];
+  const porA = indexarItens(def, listaA);
+  const porD = indexarItens(def, listaD);
+  const itens: ItemCasado[] = [...porD.entries()].map(([chave, v]) => ({
+    chave,
+    nome: v.nome,
+    d: v.item,
+    a: porA.get(chave)?.item,
+  }));
+  for (const [chave, v] of porA) if (!porD.has(chave)) itens.push({ chave, nome: v.nome, a: v.item });
 
-  for (const id of ids) {
-    const itemA = porIdA.get(id);
-    const itemD = porIdD.get(id);
-    const rotuloDoItem = nomeDoItem((itemD ?? itemA) as Objeto);
-    if (!c.criacao && !itemA) {
-      c.saida.push({ rotulo: rotuloDoItem, antes: VAZIO, depois: "incluído" });
-    } else if (!c.criacao && !itemD) {
-      c.saida.push({ rotulo: rotuloDoItem, antes: VAZIO, depois: "removido" });
-    } else {
-      for (const k of uniaoDeChaves(itemA ?? null, itemD ?? null)) {
-        if (k === chave) continue;
-        const filho = filhoDe(def, k);
-        visitar(filho, juntar(rotuloDoItem, filho.rotulo), itemA?.[k], itemD?.[k], c);
-      }
+  for (const { nome, a: itemA, d: itemD } of itens) {
+    const soUmLado = !c.criacao && (!itemA || !itemD);
+    if (soUmLado) c.saida.push({ rotulo: nome, antes: VAZIO, depois: itemA ? "removido" : "incluído" });
+    for (const k of uniaoDeChaves(itemA ?? null, itemD ?? null)) {
+      if (chaves.includes(k)) continue;
+      // Item que só existe de um lado: mostra o que ele tinha (ou passa a ter), sem campos vazios.
+      const presente = itemD ? itemD[k] : itemA?.[k];
+      if (soUmLado && (!temValor(presente) || presente === "")) continue;
+      const filho = filhoDe(def, k);
+      visitar(filho, juntar(nome, filho.rotulo), itemA?.[k], itemD?.[k], c);
     }
   }
 }
@@ -244,7 +268,7 @@ function textoDaMudanca(m: Mudanca, comNomes: boolean): string {
 }
 
 export function resumoDoRegistro(log: LogParaLeitura, n: NomesDaAuditoria): string {
-  if (ehCriacao(log)) return "Criado";
+  if (log.acao === "CRIAR" && ehCriacao(log)) return "Criado";
   const mudancas = mudancasDoRegistro(log, n);
   if (mudancas.length === 0) return VAZIO;
   if (mudancas.length === 1) return textoDaMudanca(mudancas[0], false);

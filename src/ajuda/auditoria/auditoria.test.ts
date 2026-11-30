@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { valoresAte } from "@/ajuda/roteiro";
 import { ROTULOS_ACAO_AUDITORIA, ROTULOS_ENTIDADE_AUDITORIA } from "@/lib/auditoria/rotulos";
 import { USUARIOS } from "@/ajuda/usuarios/exemplo";
-import { ajudaAuditoria, REGISTROS, registrosDoRoteiro } from "./index";
+import { ajudaAuditoria, NOMES_DO_EXEMPLO, REGISTROS, registrosDoRoteiro } from "./index";
 
 function roteiroPorId(id: string) {
   return ajudaAuditoria.roteiros.find((r) => r.id === id)!;
@@ -55,6 +55,23 @@ describe("ajuda da Auditoria", () => {
     expect(acai).not.toContain("Abrir");
     const operadora = renderizar({ painel: "operadora" });
     expect(operadora).toContain("Débito · Taxa");
+  });
+
+  test("data e hora sem vírgula, como na tela real, na lista e no painel", () => {
+    const markup = renderizar({ painel: "acai" });
+    expect(markup).toContain("21/11/2026 09:15:40");
+    expect(markup).not.toMatch(/d{4}, (<!-- -->)?d{2}:/);
+  });
+
+  test("o passo de abrir cita todos os registros com link Abrir, inclusive a baixa", () => {
+    const abrir = roteiroPorId("quem-alterou").passos.find((p) => p.alvo === "linha.registro")!;
+    expect(abrir.explicacao).toContain("título, parcela, baixa, OP, pedido e tema");
+  });
+
+  test("o lançamento do exemplo tem o nome no formato real: data · descrição · valor", () => {
+    expect(NOMES_DO_EXEMPLO.nomes.LancamentoBancario?.cmi3v8r1t0012m5w7b2n4c9qe).toBe(
+      "20/11/2026 · Pagamento NF 4512 · R$ 1.200,00",
+    );
   });
 
   test("os registros usam códigos que o sistema grava, gente da ajuda de Usuários, e vêm do mais recente", () => {

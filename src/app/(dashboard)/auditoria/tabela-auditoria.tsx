@@ -25,8 +25,10 @@ export type LinhaDaAuditoria = {
 const VAZIO = "—";
 
 export function TabelaAuditoria({ linhas, filtroAtivo }: { linhas: LinhaDaAuditoria[]; filtroAtivo: boolean }) {
-  const [abertaId, setAbertaId] = useState<string | null>(null);
-  const aberta = linhas.find((l) => l.id === abertaId) ?? null;
+  // O id da última linha fica guardado enquanto o painel anima a saída: se saísse junto com o aberto, o conteúdo sumiria.
+  const [selecao, setSelecao] = useState<{ id: string; aberto: boolean } | null>(null);
+  const aberta = linhas.find((l) => l.id === selecao?.id) ?? null;
+  const abrir = (id: string) => setSelecao({ id, aberto: true });
 
   return (
     <>
@@ -44,7 +46,7 @@ export function TabelaAuditoria({ linhas, filtroAtivo }: { linhas: LinhaDaAudito
         </TableHeader>
         <TableBody>
           {linhas.map((linha) => (
-            <TableRow key={linha.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setAbertaId(linha.id)}>
+            <TableRow key={linha.id} className="cursor-pointer hover:bg-muted/50" onClick={() => abrir(linha.id)}>
               <TableCell className="whitespace-nowrap text-xs">{linha.dataHora}</TableCell>
               <TableCell className="text-xs">{linha.usuario}</TableCell>
               <TableCell className="text-xs">{linha.filial}</TableCell>
@@ -54,7 +56,7 @@ export function TabelaAuditoria({ linhas, filtroAtivo }: { linhas: LinhaDaAudito
                 <button
                   type="button"
                   aria-label={`Ver detalhes: ${linha.entidade} ${linha.registro.nome}`}
-                  onClick={() => setAbertaId(linha.id)}
+                  onClick={() => abrir(linha.id)}
                   className={`block max-w-full truncate text-left hover:underline ${
                     linha.registro.excluido ? "text-muted-foreground" : ""
                   }`}
@@ -81,7 +83,10 @@ export function TabelaAuditoria({ linhas, filtroAtivo }: { linhas: LinhaDaAudito
         </TableBody>
       </Table>
 
-      <Dialog open={aberta !== null} onOpenChange={(aberto) => !aberto && setAbertaId(null)}>
+      <Dialog
+        open={selecao?.aberto === true && aberta !== null}
+        onOpenChange={(aberto) => !aberto && setSelecao((atual) => (atual ? { ...atual, aberto: false } : null))}
+      >
         <DialogContent className="top-0 right-0 left-auto h-full max-w-full translate-x-0 translate-y-0 content-start overflow-y-auto rounded-none sm:max-w-lg data-open:slide-in-from-right data-open:zoom-in-100 data-closed:slide-out-to-right data-closed:zoom-out-100">
           {aberta && <PainelDoRegistro linha={aberta} />}
         </DialogContent>
@@ -145,8 +150,8 @@ function Valor({ texto, itens }: { texto: string | null; itens?: { id: string; n
       <span className="break-words">{texto ?? VAZIO}</span>
       {itens && itens.length > 0 && (
         <ul className="mt-1 list-disc space-y-0.5 pl-4">
-          {itens.map((item) => (
-            <li key={item.id}>{item.nome}</li>
+          {itens.map((item, i) => (
+            <li key={`${item.id}-${i}`}>{item.nome}</li>
           ))}
         </ul>
       )}

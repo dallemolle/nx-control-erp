@@ -158,7 +158,7 @@ export const NOMES_DO_EXEMPLO: NomesDaAuditoria = {
       cmh7q2x0a0002l8v3f5j8w1ty: "Compra de frutas",
     },
     Baixa: { cmi3v8bx00009m5w7q1a6d3ze: "NF 4512 · parcela 1/1" },
-    LancamentoBancario: { cmi3v8r1t0012m5w7b2n4c9qe: "Pagamento NF 4512" },
+    LancamentoBancario: { cmi3v8r1t0012m5w7b2n4c9qe: "20/11/2026 · Pagamento NF 4512 · R$ 1.200,00" },
     ConfiguracaoProducao: { cmh0c3conf0001l8v3p2w9r6tc: "Configuração de produção" },
   },
   links: {},
@@ -230,7 +230,7 @@ function PainelSimulado({ registro }: { registro: RegistroExemplo }) {
           {[
             rotuloAcaoAuditoria(registro.acao),
             registro.usuario,
-            `${registro.dia}, ${registro.hora}`,
+            `${registro.dia} ${registro.hora}`,
             registro.filial,
           ].join(" · ")}
         </p>
@@ -350,7 +350,7 @@ function CenaLista({ valores }: PropsCena) {
               return (
                 <TableRow key={r.chave}>
                   <Celula alvo={r.chave === "rita" ? "linha.rita" : undefined} className="whitespace-nowrap text-xs">
-                    {r.dia}, {r.hora}
+                    {`${r.dia} ${r.hora}`}
                   </Celula>
                   <Celula alvo={acai ? "linha.quem" : undefined} className="text-xs">
                     {r.usuario}
@@ -446,8 +446,8 @@ export const ajudaAuditoria: DefinicaoAjuda = {
           alvo: "linha.registro",
           instrucao: "Abra o registro",
           explicacao:
-            "Clique na linha. O painel mostra o registro alterado e, para título, parcela, OP, pedido e tema, o " +
-            "link Abrir.",
+            "Clique na linha. O painel mostra o registro alterado e, para título, parcela, baixa, OP, pedido e " +
+            "tema, o link Abrir.",
           preenche: { painel: "acai" },
         },
         {

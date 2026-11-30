@@ -9,6 +9,10 @@ const def = (tipo: DefinicaoCampo["tipo"], extra: Partial<DefinicaoCampo> = {}):
 });
 
 describe("formatarValorDoCampo", () => {
+  it("lista de valores simples vira texto separado por vírgula", () => {
+    expect(formatarValorDoCampo(["L1", "L2"], def("texto"))).toBe("L1, L2");
+  });
+
   it("formata moeda em reais", () => {
     expect(formatarValorDoCampo(2.1, def("moeda"))).toBe("R$ 2,10");
     expect(formatarValorDoCampo("1000.5", def("moeda"))).toBe("R$ 1.000,50");

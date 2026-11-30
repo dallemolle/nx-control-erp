@@ -77,6 +77,19 @@ describe("criação e vazio", () => {
     expect(textoDasMudancas(criacao, nomes)).toBe("Nome: Taxas de cartão; Tipo: Despesa; Categoria pai: Financeiras");
   });
 
+  it("criação não mostra campo vazio", () => {
+    const l = log({ entidade: "Cliente", acao: "CRIAR", valorNovo: { nome: "Maria", email: "", contato: null } });
+    expect(mudancasDoRegistro(l, SEM_NOMES)).toEqual([{ rotulo: "Nome", antes: null, depois: "Maria" }]);
+  });
+
+  it("só CRIAR resume como Criado; outras ações sem anterior mostram o campo", () => {
+    const l = log({ entidade: "Usuario", acao: "REDEFINIR_SENHA", valorNovo: { trocarSenha: true } });
+    expect(ehCriacao(l)).toBe(true);
+    expect(resumoDoRegistro(l, SEM_NOMES)).toBe("Precisa trocar a senha: Sim");
+    const duas = log({ entidade: "Cliente", acao: "IMPORTAR", valorNovo: { nome: "A", email: "b" } });
+    expect(resumoDoRegistro(duas, SEM_NOMES)).toBe("2 campos alterados");
+  });
+
   it("sem campos", () => {
     for (const l of [
       log({ entidade: "Cliente", acao: "INATIVAR", valorAnterior: {}, valorNovo: {} }),
@@ -109,8 +122,64 @@ describe("objetos", () => {
     const m = mudancasDoRegistro(l, SEM_NOMES);
     expect(m).toContainEqual({ rotulo: "Débito · Taxa", antes: "1,5%", depois: "1,4%" });
     expect(m).toContainEqual({ rotulo: "Crédito à vista", antes: "—", depois: "incluído" });
-    expect(m.find((x) => x.depois === "removido")).toBeDefined();
-    expect(m).toHaveLength(3);
+    expect(m).toContainEqual({ rotulo: "Crédito à vista · Taxa", antes: "—", depois: "3%" });
+    expect(m).toContainEqual({ rotulo: "Pix na maquininha", antes: "—", depois: "removido" });
+    expect(m).toContainEqual({ rotulo: "Pix na maquininha · Taxa", antes: "0,5%", depois: "—" });
+    expect(m).toHaveLength(5);
+  });
+
+  it("operadora: duas faixas de crédito parcelado não se misturam", () => {
+    const faixa = (de: number, ate: number, taxa: number) => ({
+      modalidade: "CREDITO_PARCELADO",
+      parcelasDe: de,
+      parcelasAte: ate,
+      taxaPercentual: taxa,
+    });
+    const l = log({
+      entidade: "OperadoraCartao",
+      valorAnterior: { condicoes: [faixa(2, 6, 3), faixa(7, 12, 4)] },
+      valorNovo: { condicoes: [faixa(2, 6, 3.5), faixa(7, 12, 4)] },
+    });
+    expect(mudancasDoRegistro(l, SEM_NOMES)).toEqual([
+      { rotulo: "Crédito parcelado 2–6x · Taxa", antes: "3%", depois: "3,5%" },
+    ]);
+    expect(resumoDoRegistro(l, SEM_NOMES)).toBe("Crédito parcelado 2–6x · Taxa: 3% → 3,5%");
+  });
+
+  it("itens com a mesma chave casam por posição", () => {
+    const l = log({
+      entidade: "PedidoVenda",
+      valorAnterior: {
+        itens: [
+          { lote: "L1", quantidadeKg: 1 },
+          { lote: "L1", quantidadeKg: 2 },
+        ],
+      },
+      valorNovo: {
+        itens: [
+          { lote: "L1", quantidadeKg: 1 },
+          { lote: "L1", quantidadeKg: 5 },
+        ],
+      },
+    });
+    expect(mudancasDoRegistro(l, SEM_NOMES)).toEqual([
+      { rotulo: "L1 (2) · Quantidade", antes: "2 kg", depois: "5 kg" },
+    ]);
+  });
+
+  it("baixa estornada: lançamento removido sem id cru, com os campos dele", () => {
+    const l = log({
+      entidade: "Baixa",
+      acao: "ESTORNAR",
+      valorAnterior: { lancamentos: [{ id: "cmi3v8r1t0012m5w7b2n4c9qe", valor: 50, observacao: "" }] },
+      valorNovo: { lancamentos: [] },
+    });
+    const m = mudancasDoRegistro(l, SEM_NOMES);
+    expect(m).toEqual([
+      { rotulo: "Lançamento 1", antes: "—", depois: "removido" },
+      { rotulo: "Lançamento 1 · Valor", antes: "R$ 50,00", depois: "—" },
+    ]);
+    expect(JSON.stringify(m)).not.toContain("cmi3v8");
   });
 
   it("tema: só as duas mudanças reais", () => {
@@ -181,6 +250,13 @@ describe("listas de referências", () => {
     expect(m[0].itens?.depois).toEqual([{ id: "L1", nome: "09/11/2026 · Pix Mercado · R$ 50,00" }]);
     expect(m[1].depois).toBe("2 lançamentos");
     expect(m[1].itens?.depois[1]).toEqual({ id: "Y9", nome: "(excluído)" });
+  });
+
+  it("novas parcelas usam a unidade parcela", () => {
+    const com = (ids: string[]) =>
+      log({ entidade: "Parcela", valorAnterior: { novasParcelas: [] }, valorNovo: { novasParcelas: ids } });
+    expect(mudancasDoRegistro(com(["P1", "P2"]), SEM_NOMES)[0]).toMatchObject({ antes: "nenhuma", depois: "2 parcelas" });
+    expect(mudancasDoRegistro(com(["P1"]), SEM_NOMES)[0].depois).toBe("1 parcela");
   });
 
   it("referenciasDoLog de conciliação", () => {

@@ -49,8 +49,10 @@ export type DefinicaoCampo = {
   opcoes?: Readonly<Record<string, string>>;
   /** "referencia" e "listaDeReferencias": chave do resolvedor de nomes (ex.: "Banco", "LinhaExtrato"). */
   entidade?: string;
-  /** "objeto" que é lista de objetos: o campo que casa os itens entre antes e depois (ex.: "modalidade"). */
-  chave?: string;
+  /** "objeto" que é lista de objetos: o campo (ou campos) que casa os itens entre antes e depois (ex.: "modalidade"). */
+  chave?: string | readonly string[];
+  /** Nome do item na lista (rótulo das mudanças); sem ele, usa o valor do campo `chave`. `posicao` começa em 1. */
+  nomeDoItem?: (item: Readonly<Record<string, unknown>>, posicao: number) => string;
   /** Filhos de um "objeto". */
   campos?: Readonly<Record<string, DefinicaoCampo>>;
   /** Tipo "percentual" gravado como fração (0,02 = 2%): a tela multiplica por 100. */
@@ -80,12 +82,33 @@ const listaDeReferencias = (rotulo: string, entidade: string): DefinicaoCampo =>
   tipo: "listaDeReferencias",
   entidade,
 });
-const objeto = (rotulo: string, campos: Definicoes, chave?: string): DefinicaoCampo => ({
+const objeto = (
+  rotulo: string,
+  campos: Definicoes,
+  chave?: string | readonly string[],
+  nomeDoItem?: DefinicaoCampo["nomeDoItem"],
+): DefinicaoCampo => ({
   rotulo,
   tipo: "objeto",
   campos,
   ...(chave ? { chave } : {}),
+  ...(nomeDoItem ? { nomeDoItem } : {}),
 });
+
+/** Itens sem nome próprio (ex.: lançamentos de uma baixa): o id não diz nada a quem lê, então vale a posição. */
+const lancamentoPorPosicao = (_item: Readonly<Record<string, unknown>>, posicao: number) => `Lançamento ${posicao}`;
+
+/** "Débito", "Crédito parcelado 2–6x". */
+function nomeDaCondicaoDeCartao(item: Readonly<Record<string, unknown>>): string {
+  const codigo = String(item.modalidade ?? "");
+  const base = Object.hasOwn(ROTULOS_MODALIDADE_CARTAO, codigo)
+    ? ROTULOS_MODALIDADE_CARTAO[codigo as keyof typeof ROTULOS_MODALIDADE_CARTAO]
+    : codigo;
+  if (codigo !== "CREDITO_PARCELADO" || item.parcelasDe == null) return base;
+  const de = String(item.parcelasDe);
+  const ate = item.parcelasAte == null ? de : String(item.parcelasAte);
+  return `${base} ${de === ate ? de : `${de}–${ate}`}x`;
+}
 
 // Mapas de opções sem equivalente em `enums.ts`; o texto é o que a tela correspondente usa.
 const ROTULOS_MEIO_PAGAMENTO = { PIX: "PIX", DEPOSITO_BANCARIO: "Depósito bancário" };
@@ -249,7 +272,7 @@ export const CAMPOS_POR_ENTIDADE: Readonly<Record<string, Definicoes>> = {
     motivoEstorno: texto("Motivo do estorno"),
     dispensadaEm: dataHora("Dispensada em"),
     motivoDispensa: texto("Motivo da dispensa"),
-    lancamentos: objeto("Lançamentos", CAMPOS_LANCAMENTO, "id"),
+    lancamentos: objeto("Lançamentos", CAMPOS_LANCAMENTO, "id", lancamentoPorPosicao),
   },
   Anexo: { nomeArquivo: texto("Nome do arquivo") },
   Filial: {},
@@ -267,7 +290,7 @@ export const CAMPOS_POR_ENTIDADE: Readonly<Record<string, Definicoes>> = {
   },
   LancamentoBancario: {
     ...CAMPOS_LANCAMENTO,
-    lancamentos: objeto("Lançamentos", CAMPOS_LANCAMENTO, "id"),
+    lancamentos: objeto("Lançamentos", CAMPOS_LANCAMENTO, "id", lancamentoPorPosicao),
   },
   SaldoBancarioInformado: { saldo: moeda("Saldo informado") },
   CenarioEstrategico: {
@@ -382,7 +405,8 @@ export const CAMPOS_POR_ENTIDADE: Readonly<Record<string, Definicoes>> = {
         prazoDias: numero("Prazo (dias)"),
         antecipado: booleano("Antecipado"),
       },
-      "modalidade",
+      ["modalidade", "parcelasDe"],
+      nomeDaCondicaoDeCartao,
     ),
   },
   PedidoVenda: {

@@ -109,7 +109,7 @@ describe("definicaoDoCampo", () => {
 
   test("condições da operadora e tema da empresa são objetos com filhos", () => {
     const condicoes = definicaoDoCampo("OperadoraCartao", "condicoes");
-    expect(condicoes).toMatchObject({ tipo: "objeto", chave: "modalidade" });
+    expect(condicoes).toMatchObject({ tipo: "objeto", chave: ["modalidade", "parcelasDe"] });
     expect(Object.keys(condicoes.campos ?? {})).toEqual(
       expect.arrayContaining(["modalidade", "parcelasDe", "parcelasAte", "taxaPercentual", "prazoDias"]),
     );
