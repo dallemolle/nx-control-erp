@@ -1,5 +1,13 @@
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
+import {
+  CAMPO_RATEIO,
+  DIMENSOES_RATEIO,
+  ROTULO_DIMENSAO,
+  type DimensaoRateio,
+  type LinhaRateio,
+  type RateioPorDimensao,
+} from "@/lib/financeiro/rateio";
 
 /** O que a lista da Tesouraria já carrega de cada lançamento (`listarLancamentos`). */
 export type LancamentoDaLista = {
@@ -14,10 +22,8 @@ export type LancamentoDaLista = {
   transferenciaId: string | null;
   grupoConciliacaoId: string | null;
   categoriaFinanceiraId: string | null;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
+  /** Do próprio lançamento; no de baixa, o do título. */
+  rateio: RateioPorDimensao;
   classificacaoFiscal: "FISCAL" | "GERENCIAL" | null;
   tipoComprovante: string | null;
   numeroComprovante: string | null;
@@ -33,10 +39,7 @@ export type LancamentoEditavel = {
   valor: string;
   descricao: string;
   categoriaFinanceiraId: string | null;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
+  rateio: RateioPorDimensao;
   classificacaoFiscal: "FISCAL" | "GERENCIAL";
   tipoComprovante: string | null;
   numeroComprovante: string | null;
@@ -96,10 +99,7 @@ export function montarEditaveis(lancamentos: readonly LancamentoDaLista[]): Reco
         valor: valorDoCampo(l.valor),
         descricao: l.descricao,
         categoriaFinanceiraId: l.categoriaFinanceiraId,
-        centroCustoId: l.centroCustoId,
-        centroLucroId: l.centroLucroId,
-        safraId: l.safraId,
-        projetoId: l.projetoId,
+        rateio: l.rateio,
         classificacaoFiscal: l.classificacaoFiscal ?? "FISCAL",
         tipoComprovante: l.tipoComprovante,
         numeroComprovante: l.numeroComprovante,
@@ -182,4 +182,41 @@ export function juntarOpcoes(base: OpcoesDoLancamento, extras: ExtrasDoLancament
     safras: juntar("safras"),
     projetos: juntar("projetos"),
   };
+}
+
+const CHAVE_DAS_OPCOES: Record<DimensaoRateio, "centrosCusto" | "centrosLucro" | "safras" | "projetos"> = {
+  CENTRO_CUSTO: "centrosCusto",
+  CENTRO_LUCRO: "centrosLucro",
+  SAFRA: "safras",
+  PROJETO: "projetos",
+};
+const ROTULO_VAZIO: Record<DimensaoRateio, string> = {
+  CENTRO_CUSTO: "Nenhum",
+  CENTRO_LUCRO: "Nenhum",
+  SAFRA: "Nenhuma",
+  PROJETO: "Nenhum",
+};
+
+/**
+ * Props de cada `CampoDimensaoComRateio` do diálogo: o rateio gravado do lançamento (vazio na criação e no avulso)
+ * e as opções da dimensão. As opções já trazem o inativo gravado marcado (ver `extrasDe`, na página).
+ */
+export function camposDeRateio(
+  lancamento: Pick<LancamentoEditavel, "rateio"> | undefined,
+  opcoes: Pick<OpcoesDoLancamento, "centrosCusto" | "centrosLucro" | "safras" | "projetos">,
+) {
+  return DIMENSOES_RATEIO.map((dimensao) => ({
+    dimensao,
+    nome: CAMPO_RATEIO[dimensao],
+    opcoes: opcoes[CHAVE_DAS_OPCOES[dimensao]],
+    atual: (lancamento?.rateio[dimensao] ?? []) as LinhaRateio[],
+    rotuloVazio: ROTULO_VAZIO[dimensao],
+  }));
+}
+
+/** "Centro de custo: Lavoura 50% · Pomar 50% · Safra: Milho 26", só com as dimensões preenchidas. */
+export function resumoDasDimensoes(textos: Record<(typeof CAMPO_RATEIO)[DimensaoRateio], string>): string {
+  return DIMENSOES_RATEIO.filter((d) => textos[CAMPO_RATEIO[d]] !== "")
+    .map((d) => `${ROTULO_DIMENSAO[d]}: ${textos[CAMPO_RATEIO[d]]}`)
+    .join(" · ");
 }

@@ -213,6 +213,69 @@ export const ROTEIROS: readonly Roteiro[] = [
   }),
 
   roteiro({
+    id: "dividir-dimensao",
+    titulo: "Dividir entre centros de custo",
+    quandoUsar:
+      "Quando uma compra serve a mais de uma área da fazenda e o gasto deve ser repartido entre elas. " +
+      "No exemplo, o adubo de R$ 3.000,00 foi usado metade na Lavoura e metade no Pomar.",
+    quemPode: QUEM_LANCA,
+    passos: [
+      {
+        cena: "lista",
+        alvo: "lista.linhaExemplo",
+        instrucao: "Encontre o título e clique em Editar na linha dele",
+        explicacao:
+          "O formulário abre com os dados do título. O centro de custo está em Lavoura, com o valor todo.",
+        preenche: { "novo.centroCusto": "Lavoura" },
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.dividir",
+        instrucao: "Clique em “Dividir”, ao lado de Centro de custo",
+        explicacao:
+          "O link fica na linha do nome do campo. Sem ele, o título vai inteiro para um valor só. Aqui, o adubo de R$ 3.000,00 vai ser dividido entre Lavoura e Pomar.",
+        dica: "Safra e projeto têm o mesmo link e funcionam do mesmo jeito.",
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.rateio",
+        instrucao: "Escolha o segundo valor e ajuste os percentuais",
+        explicacao:
+          "O campo vira uma linha por valor: o nome, o percentual e, ao lado, quanto dá em reais. Mude a Lavoura de 100 para 50,00% (R$ 1.500,00) e escolha o Pomar na outra linha, também com 50,00% (R$ 1.500,00). O mesmo valor não pode aparecer em duas linhas.",
+        dica: "Precisa de mais um valor? Clique em “+ Adicionar”. Para tirar uma linha, use o X dela.",
+        preenche: { "novo.rateio": "dividido" },
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.rateioTotal",
+        instrucao: "Confira o total",
+        explicacao:
+          "Embaixo das linhas, o sistema mostra a soma. Tem que dar 100,00%. Se faltar, aparece “Faltam 20,00%”; " +
+          "se passar, “Passou 5,00%”. Com a soma errada, o sistema não deixa salvar.",
+      },
+      {
+        cena: "novoTitulo",
+        alvo: "novo.salvar",
+        instrucao: "Clique em Salvar",
+        explicacao: "Se alguma dimensão estiver com a soma errada ou com o mesmo valor em duas linhas, uma mensagem avisa.",
+      },
+      {
+        cena: "lista",
+        alvo: "lista.linhaExemplo",
+        instrucao: "Abra o título para conferir",
+        explicacao:
+          "Nos detalhes, a dimensão aparece com a divisão: Lavoura 50% (R$ 1.500,00) · Pomar 50% (R$ 1.500,00).",
+        preenche: { "lista.linhaExemplo": "expandida", "lista.rateio": "dividido" },
+      },
+    ],
+    eDepois: {
+      texto:
+        "O título continua um só, com as mesmas parcelas. Nos relatórios por dimensão, cada centro de custo recebe só a sua parte: no Fluxo de caixa por dimensão, a Lavoura mostra R$ 1.500,00 e o Pomar, R$ 1.500,00. A divisão vale também para o que for pago depois: a baixa de cada parcela segue o rateio do título. Para voltar a um valor só, tire as linhas até sobrar uma.",
+      proximoRoteiro: "pagar-parcela",
+    },
+  }),
+
+  roteiro({
     id: "pagar-parcela",
     titulo: "Pagar uma parcela (baixa)",
     quandoUsar:

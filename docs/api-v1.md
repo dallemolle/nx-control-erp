@@ -130,6 +130,30 @@ Permissão: `titulo:escrever`.
 - `parcelas`: array, não precisa de `numero` (é atribuído automaticamente por ordem) — pode ter 1 ou várias.
 - Resposta `201` com o título criado, incluindo `parcelas[].id` (guarde esse id se for dar baixa depois; também vem em `GET /titulos`, em `itens[].parcelas[].id`).
 
+**Rateio por dimensão (opcional).** `centroCusto`, `centroLucro`, `safra` e `projeto` com um código simples continuam valendo: viram uma linha de 100%. Para dividir uma dimensão, use o campo `rateio` (mesmas quatro chaves; a safra é identificada pelo nome, como no campo simples):
+
+```json
+"rateio": {
+  "centroCusto": [{ "codigo": "LAV", "percentual": 50 }, { "codigo": "POM", "percentual": 50 }]
+}
+```
+
+- `percentual` é um **número** de 0,01 a 100, com até 2 casas (`33.33`, não `"33,33"`); a soma de cada dimensão tem de dar exatamente 100.
+- Não repita o mesmo código na dimensão. Dimensão sem `rateio` nem código fica sem rateio.
+- Erros `422`: código simples e `rateio` na mesma dimensão (`campos: ["rateio.centroCusto"]`, "Informe centroCusto ou rateio.centroCusto, não os dois"); código desconhecido, `percentual` que não é número ou linha sem `codigo` (`campos: ["rateio.centroCusto"]`); soma diferente de 100, percentual fora da faixa, código repetido ou cadastro inativo (`campos: ["rateioCentroCusto"]`, com `rateioCentroLucro`, `rateioSafra` ou `rateioProjeto` nas outras dimensões).
+- Na resposta (`201` e `GET`): `centroCustoId`, `centroLucroId`, `safraId` e `projetoId` só vêm preenchidos quando a dimensão tem uma linha de 100%; vazia ou dividida = `null`. O campo `rateio` traz as quatro listas, cada linha com `id`, `codigo` (na safra, o nome), `nome` e `percentual`:
+
+```json
+"centroCustoId": null,
+"rateio": {
+  "centroCusto": [
+    { "id": "…", "codigo": "LAV", "nome": "Lavoura", "percentual": 50 },
+    { "id": "…", "codigo": "POM", "nome": "Pomar", "percentual": 50 }
+  ],
+  "centroLucro": [], "safra": [], "projeto": []
+}
+```
+
 **Classificação fiscal × gerencial (todos opcionais).** Quem já integra sem esses campos continua funcionando: o título nasce com o padrão do fornecedor/cliente (cadastro → "Classificação padrão dos títulos") ou, sem padrão, `FISCAL`.
 
 | Campo | Valores | Observação |
@@ -165,7 +189,8 @@ GET /titulos?tipo=PAGAR&limite=100
 GET /titulos?tipo=PAGAR&limite=100&cursor=8c1e...
 → { "itens": [ ...37 títulos... ], "proximoCursor": null }
 ```
-- Cada título traz `classificacaoFiscal`, `tipoComprovante`, `numeroDocumentoFiscal`, `serieDocumentoFiscal`, `chaveAcesso`, `dataEmissaoDocumentoFiscal`, `motivoSemDocumento`.
+- Cada título traz `centroCustoId`, `centroLucroId`, `safraId`, `projetoId` e `rateio` (veja `POST /titulos`), `classificacaoFiscal`, `tipoComprovante`, `numeroDocumentoFiscal`, `serieDocumentoFiscal`, `chaveAcesso`, `dataEmissaoDocumentoFiscal`, `motivoSemDocumento`.
+- Os objetos aninhados `centroCusto`, `centroLucro`, `safra` e `projeto` não são mais devolvidos. O código e o nome de cada dimensão vêm em `rateio.<dimensão>[]` (cada linha com `id`, `codigo`, `nome` e `percentual`); `centroCustoId`, `centroLucroId`, `safraId` e `projetoId` só vêm preenchidos quando a dimensão tem uma única linha de 100%.
 
 ### `POST /lancamentos-bancarios` — lançamento manual
 Permissão: `lancamento:escrever`.
@@ -188,12 +213,14 @@ Permissão: `lancamento:escrever`.
 - `contaBancariaAgencia`/`contaBancariaConta`: **obrigatórios** aqui (diferente de título).
 - `tipo`: `"ENTRADA"` ou `"SAIDA"`.
 - `categoriaFinanceira`, `centroCusto`, `centroLucro`, `safra`, `projeto`: opcionais.
+- `rateio`: opcional, igual ao do título (veja acima em `POST /titulos`), com os mesmos erros `422` e a mesma resposta (`centroCustoId`… e `rateio`).
 - `classificacaoFiscal` (`FISCAL` \| `GERENCIAL`, padrão `FISCAL`), `tipoComprovante` (mesmos valores e regra de grupo do título) e `numeroComprovante` (texto livre): opcionais.
 
 ### `GET /lancamentos-bancarios`
 Permissão: `lancamento:ler`. Sem corpo.
 - `?classificacao=FISCAL` ou `?classificacao=GERENCIAL` (opcional). Transferências entre contas não têm classificação (`classificacaoFiscal: null`) e só aparecem sem o filtro.
 - **Paginado** igual a `GET /titulos` (`?limite=`, `?cursor=`, resposta `{ itens, proximoCursor }`), da data mais recente para a mais antiga.
+- Cada lançamento traz `centroCustoId`, `centroLucroId`, `safraId`, `projetoId` e `rateio` (veja `POST /titulos`). O lançamento de uma baixa traz o rateio do título; transferência entre contas vem com as listas vazias.
 
 ### `POST /baixas` — dar baixa numa parcela (marcar como paga/recebida)
 Permissão: `titulo:baixar`.

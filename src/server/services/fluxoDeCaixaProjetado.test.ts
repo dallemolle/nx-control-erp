@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import type { TipoTitulo } from "@prisma/client";
 import { buscarSaldoConciliado, calcularJanela } from "./fluxoDeCaixa";
@@ -239,10 +240,10 @@ function criarTituloNaFixture(fixture: FixtureFinanceiro, tipo: TipoTitulo, valo
     dataEmissao: new Date(),
     dataCompetencia: new Date(),
     categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-    centroCustoId: "",
-    centroLucroId: "",
-    safraId: "",
-    projetoId: "",
+    rateioCentroCusto: [],
+    rateioCentroLucro: [],
+    rateioSafra: [],
+    rateioProjeto: [],
     contaBancariaId: fixture.contaBancariaId,
     formaPagamento: "",
     parcelas: [{ numero: 1, dataVencimento, valorOriginal: valor }],
@@ -511,10 +512,10 @@ describe("buscarParcelasEmAbertoNoPeriodo / listarFluxoDeCaixaProjetado (integra
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: outraFixture.categoriaFinanceiraId,
-        centroCustoId: "",
-        centroLucroId: "",
-        safraId: "",
-        projetoId: "",
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         contaBancariaId: outraFixture.contaBancariaId,
         formaPagamento: "",
         parcelas: [{ numero: 1, dataVencimento: new Date("2027-01-15T00:00:00Z"), valorOriginal: 999999 }],

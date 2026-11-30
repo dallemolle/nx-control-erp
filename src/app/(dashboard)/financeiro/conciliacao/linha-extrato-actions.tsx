@@ -23,6 +23,7 @@ export function LinhaExtratoActions({
   centrosLucro,
   safras,
   projetos,
+  valorLinha,
 }: {
   linhaExtratoId: string;
   status: string;
@@ -33,6 +34,8 @@ export function LinhaExtratoActions({
   centrosLucro: { id: string; nome: string }[];
   safras: { id: string; nome: string }[];
   projetos: { id: string; nome: string }[];
+  /** Valor da linha do extrato, em reais (a prévia do rateio do lançamento criado). */
+  valorLinha?: number;
 }) {
   const [candidatos, setCandidatos] = useState<Candidato[]>([]);
   const [selecionado, setSelecionado] = useState("");
@@ -163,6 +166,7 @@ export function LinhaExtratoActions({
         centrosLucro={centrosLucro}
         safras={safras}
         projetos={projetos}
+        valorLinha={valorLinha}
       />
       {erro ? <p className="text-xs text-destructive">{erro}</p> : null}
     </div>

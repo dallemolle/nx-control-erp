@@ -4,6 +4,9 @@ import {
   resolverCodigoOpcional,
   resolverContaBancariaOpcional,
 } from "@/server/services/resolucaoCadastros";
+import { dimensoesParaApi, resolverRateioDaApi, type RateioNaApi } from "@/server/api/rateioDaApi";
+import { prisma } from "@/server/db/client";
+import { SELECT_RATEIO_COM_CADASTRO } from "@/server/services/rateio";
 import { lancamentoManualSchema } from "@/lib/schemas/lancamentoBancario";
 import { criarLancamentoManual, listarLancamentosPaginado } from "@/server/services/lancamentoBancario";
 import { requirePermission } from "@/server/auth/permissions";
@@ -20,6 +23,7 @@ type CorpoLancamento = {
   centroLucro?: string;
   safra?: string;
   projeto?: string;
+  rateio?: RateioNaApi;
   /** Omitida = FISCAL. */
   classificacaoFiscal?: "FISCAL" | "GERENCIAL";
   tipoComprovante?: string;
@@ -59,38 +63,7 @@ export async function POST(request: Request): Promise<Response> {
       erros,
       camposComErroResolucao,
     );
-    const centroCustoId = resolverCodigoOpcional(
-      cadastros.mapaCentroCusto,
-      corpo.centroCusto,
-      "Centro de custo",
-      "centroCusto",
-      erros,
-      camposComErroResolucao,
-    );
-    const centroLucroId = resolverCodigoOpcional(
-      cadastros.mapaCentroLucro,
-      corpo.centroLucro,
-      "Centro de lucro",
-      "centroLucro",
-      erros,
-      camposComErroResolucao,
-    );
-    const safraId = resolverCodigoOpcional(
-      cadastros.mapaSafra,
-      corpo.safra,
-      "Safra",
-      "safra",
-      erros,
-      camposComErroResolucao,
-    );
-    const projetoId = resolverCodigoOpcional(
-      cadastros.mapaProjeto,
-      corpo.projeto,
-      "Projeto",
-      "projeto",
-      erros,
-      camposComErroResolucao,
-    );
+    const rateio = resolverRateioDaApi(cadastros, corpo, erros, camposComErroResolucao);
 
     if (erros.length > 0) {
       throw new ErroValidacaoApi(erros.join("; "), Array.from(camposComErroResolucao));
@@ -103,17 +76,21 @@ export async function POST(request: Request): Promise<Response> {
       valor: corpo.valor,
       descricao: corpo.descricao,
       categoriaFinanceiraId,
-      centroCustoId,
-      centroLucroId,
-      safraId,
-      projetoId,
+      rateioCentroCusto: rateio.CENTRO_CUSTO,
+      rateioCentroLucro: rateio.CENTRO_LUCRO,
+      rateioSafra: rateio.SAFRA,
+      rateioProjeto: rateio.PROJETO,
       classificacaoFiscal: corpo.classificacaoFiscal,
       tipoComprovante: corpo.tipoComprovante,
       numeroComprovante: corpo.numeroComprovante,
     });
 
     const lancamento = await criarLancamentoManual(sessao, dados);
-    return Response.json(lancamento, { status: 201 });
+    const rateios = await prisma.rateioLancamento.findMany({
+      where: { lancamentoId: lancamento.id },
+      select: SELECT_RATEIO_COM_CADASTRO,
+    });
+    return Response.json({ ...lancamento, ...dimensoesParaApi(rateios) }, { status: 201 });
   });
 }
 
@@ -126,6 +103,11 @@ export async function GET(request: Request): Promise<Response> {
       { classificacao: classificacaoDaQuery(url) },
       paginacaoDaQuery(url),
     );
-    return Response.json(pagina, { status: 200 });
+    const itens = pagina.itens.map(({ rateios, baixa, ...lancamento }) => ({
+      ...lancamento,
+      // Lançamento de baixa não tem rateio próprio: vale o do título.
+      ...dimensoesParaApi(lancamento.origem === "BAIXA" && baixa ? baixa.parcela.titulo.rateios : rateios),
+    }));
+    return Response.json({ ...pagina, itens }, { status: 200 });
   });
 }

@@ -5,6 +5,7 @@ import { ApiAuthError, requireSessaoApi } from "./sessaoApi";
 import { comIdempotencia, ErroIdempotencia } from "./idempotencia";
 import { ErroLimiteRequisicoes } from "./limiteRequisicoes";
 import { ErroClassificacaoFiscal } from "@/server/services/classificacaoFiscal";
+import { ErroRateio } from "@/server/services/rateio";
 import { BaixaParcelaFechadaError, BaixaPendenteError } from "@/server/services/baixa";
 import {
   CursorInvalidoError,
@@ -75,7 +76,7 @@ export async function executarRotaApi(
     if (erro instanceof BaixaPendenteError || erro instanceof BaixaParcelaFechadaError) {
       return Response.json({ erro: erro.message }, { status: 409 });
     }
-    if (erro instanceof ErroValidacaoApi || erro instanceof ErroClassificacaoFiscal) {
+    if (erro instanceof ErroValidacaoApi || erro instanceof ErroClassificacaoFiscal || erro instanceof ErroRateio) {
       return Response.json({ erro: erro.message, campos: erro.campos }, { status: 422 });
     }
     if (erro instanceof CursorInvalidoError) {

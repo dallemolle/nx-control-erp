@@ -1,5 +1,6 @@
 import * as Papa from "papaparse";
 import { prisma } from "@/server/db/client";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { tituloSchema } from "@/lib/schemas/titulo";
 import { criarTitulo } from "@/server/services/titulo";
 import {
@@ -157,10 +158,10 @@ async function construirResolvedor(sessao: SessaoAtiva, tipo: TipoTitulo) {
       dataEmissao: bruta.dataEmissao,
       dataCompetencia: bruta.dataCompetencia,
       categoriaFinanceiraId,
-      centroCustoId,
-      centroLucroId,
-      safraId,
-      projetoId,
+      rateioCentroCusto: rateioUnico(centroCustoId),
+      rateioCentroLucro: rateioUnico(centroLucroId),
+      rateioSafra: rateioUnico(safraId),
+      rateioProjeto: rateioUnico(projetoId),
       contaBancariaId,
       formaPagamento: bruta.formaPagamento,
       classificacaoFiscal,

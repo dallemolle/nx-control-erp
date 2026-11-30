@@ -13,7 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SEM_VALOR } from "@/lib/schemas/enums";
-import type { LancamentoEditavel } from "@/lib/lancamentoEditavel";
+import { useState } from "react";
+import { CampoDimensaoComRateio } from "@/components/campo-dimensao-com-rateio";
+import { camposDeRateio, type LancamentoEditavel } from "@/lib/lancamentoEditavel";
 import { criarLancamentoManualAction, editarLancamentoManualAction, type FormState } from "./actions";
 import { CamposClassificacaoLancamento } from "../../_shared/campos-classificacao-lancamento";
 import { useAcaoDoDialogo } from "../../_shared/use-acao-do-dialogo";
@@ -40,13 +42,21 @@ export function LancamentoDialogForm({
 }) {
   const editando = lancamento !== undefined;
   const travado = lancamento?.ligadoAoExtrato ?? false;
+  // Valor digitado, para a prévia em R$ do rateio (sem valor, só percentuais).
+  const [valorDigitado, setValorDigitado] = useState(lancamento?.valor ?? "");
+  const valorTotal = valorDigitado !== "" && Number.isFinite(Number(valorDigitado)) ? Number(valorDigitado) : undefined;
   const { aberto, setAberto, state, formAction, pendente } = useAcaoDoDialogo(
     editando ? editarLancamentoManualAction : criarLancamentoManualAction,
     ESTADO_INICIAL,
   );
 
+  function mudarAberto(novo: boolean) {
+    if (novo) setValorDigitado(lancamento?.valor ?? "");
+    setAberto(novo);
+  }
+
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
+    <Dialog open={aberto} onOpenChange={mudarAberto}>
       {editando ? (
         <DialogTrigger render={<Button variant="ghost" size="sm" />}>Editar</DialogTrigger>
       ) : (
@@ -111,7 +121,8 @@ export function LancamentoDialogForm({
                 type="number"
                 step="0.01"
                 required
-                defaultValue={lancamento?.valor}
+                value={valorDigitado}
+                onChange={(e) => setValorDigitado(e.target.value)}
                 disabled={travado}
               />
             </div>
@@ -159,70 +170,9 @@ export function LancamentoDialogForm({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="centroCustoId">Centro de custo</Label>
-            <Select name="centroCustoId" defaultValue={lancamento?.centroCustoId ?? SEM_VALOR}>
-              <SelectTrigger id="centroCustoId" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SEM_VALOR}>Nenhum</SelectItem>
-                {centrosCusto.map((centro) => (
-                  <SelectItem key={centro.id} value={centro.id}>
-                    {centro.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="centroLucroId">Centro de lucro</Label>
-            <Select name="centroLucroId" defaultValue={lancamento?.centroLucroId ?? SEM_VALOR}>
-              <SelectTrigger id="centroLucroId" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SEM_VALOR}>Nenhum</SelectItem>
-                {centrosLucro.map((centro) => (
-                  <SelectItem key={centro.id} value={centro.id}>
-                    {centro.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="safraId">Safra</Label>
-            <Select name="safraId" defaultValue={lancamento?.safraId ?? SEM_VALOR}>
-              <SelectTrigger id="safraId" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SEM_VALOR}>Nenhuma</SelectItem>
-                {safras.map((safra) => (
-                  <SelectItem key={safra.id} value={safra.id}>
-                    {safra.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="projetoId">Projeto</Label>
-            <Select name="projetoId" defaultValue={lancamento?.projetoId ?? SEM_VALOR}>
-              <SelectTrigger id="projetoId" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SEM_VALOR}>Nenhum</SelectItem>
-                {projetos.map((projeto) => (
-                  <SelectItem key={projeto.id} value={projeto.id}>
-                    {projeto.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {camposDeRateio(lancamento, { centrosCusto, centrosLucro, safras, projetos }).map((campo) => (
+            <CampoDimensaoComRateio key={campo.dimensao} {...campo} valorTotal={valorTotal} />
+          ))}
           {state.erro ? <p className="text-sm text-destructive">{state.erro}</p> : null}
           <Button type="submit" className="w-full" disabled={pendente}>
             {pendente ? "Salvando..." : "Salvar"}

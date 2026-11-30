@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SEM_VALOR } from "@/lib/schemas/enums";
+import { CampoDimensaoComRateio } from "@/components/campo-dimensao-com-rateio";
+import { camposDeRateio } from "@/lib/lancamentoEditavel";
 import { CamposClassificacaoLancamento } from "../../_shared/campos-classificacao-lancamento";
 
 type Opcao = { id: string; nome: string };
@@ -51,6 +53,7 @@ export function CamposLancamentoAvulso({
   centrosLucro,
   safras,
   projetos,
+  valorTotal,
 }: {
   sufixoId: string;
   categorias: Opcao[];
@@ -58,6 +61,8 @@ export function CamposLancamentoAvulso({
   centrosLucro: Opcao[];
   safras: Opcao[];
   projetos: Opcao[];
+  /** Em reais, para a prévia do rateio; ausente = só percentuais. */
+  valorTotal?: number;
 }) {
   const id = (campo: string) => `${campo}-${sufixoId}`;
   return (
@@ -74,22 +79,9 @@ export function CamposLancamentoAvulso({
         rotuloVazio="Nenhuma"
         opcoes={categorias}
       />
-      <SelectOpcional
-        id={id("centroCustoId")}
-        name="centroCustoId"
-        rotulo="Centro de custo"
-        rotuloVazio="Nenhum"
-        opcoes={centrosCusto}
-      />
-      <SelectOpcional
-        id={id("centroLucroId")}
-        name="centroLucroId"
-        rotulo="Centro de lucro"
-        rotuloVazio="Nenhum"
-        opcoes={centrosLucro}
-      />
-      <SelectOpcional id={id("safraId")} name="safraId" rotulo="Safra" rotuloVazio="Nenhuma" opcoes={safras} />
-      <SelectOpcional id={id("projetoId")} name="projetoId" rotulo="Projeto" rotuloVazio="Nenhum" opcoes={projetos} />
+      {camposDeRateio(undefined, { centrosCusto, centrosLucro, safras, projetos }).map((campo) => (
+        <CampoDimensaoComRateio key={campo.dimensao} {...campo} valorTotal={valorTotal} />
+      ))}
     </>
   );
 }

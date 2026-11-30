@@ -17,6 +17,7 @@ export function CriarLancamentoDialogForm({
   centrosLucro,
   safras,
   projetos,
+  valorLinha,
 }: {
   linhaExtratoId: string;
   categorias: { id: string; nome: string }[];
@@ -24,6 +25,8 @@ export function CriarLancamentoDialogForm({
   centrosLucro: { id: string; nome: string }[];
   safras: { id: string; nome: string }[];
   projetos: { id: string; nome: string }[];
+  /** Valor da linha do extrato, em reais, para a prévia do rateio. */
+  valorLinha?: number;
 }) {
   const { aberto, setAberto, state, formAction, pendente } = useAcaoDoDialogo(criarLancamentoDaLinhaAction, ESTADO_INICIAL);
 
@@ -45,6 +48,7 @@ export function CriarLancamentoDialogForm({
             centrosLucro={centrosLucro}
             safras={safras}
             projetos={projetos}
+            valorTotal={valorLinha}
           />
           {state.erro ? <p className="text-sm text-destructive">{state.erro}</p> : null}
           <Button type="submit" className="w-full" disabled={pendente}>

@@ -213,6 +213,22 @@ describe("recepção de fruto", () => {
     });
   });
 
+  test("terceiro com safra: o título nasce com uma linha SAFRA de 100%", async () => {
+    const safra = await prisma.safra.create({
+      data: {
+        filialId: fx.filialAId,
+        nome: "Safra do rateio",
+        dataInicio: new Date("2026-08-01"),
+        dataFim: new Date("2027-07-31"),
+      },
+    });
+    const r = await criarRecepcao(fx.sessao("PRODUCAO"), terceiro({ safraId: safra.id }));
+    const linhas = await prisma.rateioTitulo.findMany({ where: { tituloId: r.tituloId! } });
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({ dimensao: "SAFRA", safraId: safra.id });
+    expect(Number(linhas[0].percentual)).toBe(100);
+  });
+
   test("descarte igual ao bruto é recusado e nada é gravado", async () => {
     const antes = await contar();
     await expect(criarRecepcao(fx.sessao("PRODUCAO"), propria({ pesoBruto: "10", descarte: "10" }))).rejects.toThrow(

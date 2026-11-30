@@ -411,6 +411,15 @@ continua, para cada item ter um número único). Prioridade a definir.
 
 ### 19. Sem rateio: um título só pode ter um centro de custo
 
+- **Status:** feito na branch `feat/rateio-por-dimensao` (2026-11-30): rateio
+  em percentual nas quatro dimensões (centro de custo, centro de lucro, safra e
+  projeto) em títulos, lançamentos manuais e avulsos da Conciliação; a baixa
+  herda o rateio do título; Fluxo por dimensão, Orçamento por safra e Comparação
+  entre safras somam a fração de cada valor; a API aceita `rateio`; a ajuda
+  ganhou o roteiro "Dividir" e o "Dividir" nas cenas. A lista e a exportação de
+  títulos não ganharam coluna de dimensão (decidido não adicionar: o detalhe do
+  título mostra a divisão). Fica de fora a importação por planilha (item 68).
+
 - **Problema:** título e lançamento têm um único `centroCustoId`,
   `centroLucroId`, `safraId` e `projetoId`. Não há rateio (percentual ou valor)
   entre dois ou mais valores da mesma dimensão.
@@ -428,9 +437,31 @@ continua, para cada item ter um número único). Prioridade a definir.
 - **Cuidados:** baixa parcial e juros/desconto precisam seguir a mesma
   proporção; importação de títulos por planilha; exportações; dados
   existentes viram rateio de 100%.
-- **Ao corrigir:** observação do índice da ajuda
-  (`src/ajuda/fluxo-por-dimensao/index.ts`) e os campos de dimensão das cenas
-  de títulos (`src/ajuda/_titulos/`).
+- **Ao corrigir:** feito junto (2026-11-30): observação do índice da ajuda
+  (`src/ajuda/fluxo-por-dimensao/index.ts`) e campos de dimensão das cenas de
+  títulos (`src/ajuda/_titulos/`).
+
+### 68. Rateio na importação por planilha
+
+- **Problema:** a importação de títulos por planilha (Importar CSV) aceita um
+  código por dimensão (centro de custo, centro de lucro, safra, projeto). Não
+  há como importar um título já dividido entre dois ou mais valores.
+- **Exemplo:** a nota de diesel de R$ 3.000,00 usada metade na Lavoura e metade
+  no Pomar entra pela planilha com um centro só e depois precisa ser editada à
+  mão para dividir.
+- **Onde:** serviço e diálogo de importação de títulos (Contas a pagar e a
+  receber); modelo da planilha para baixar; ajuda do botão Importar CSV.
+- **Impacto:** quem importa muitos títulos divididos refaz a divisão título a
+  título na tela. Nenhum dado errado: a importação grava o valor único, a 100%.
+- **Caminhos:** aceitar, na célula da dimensão, pares código e percentual
+  separados por ponto e vírgula, como `LAV:50;POM:50`. Código sozinho
+  continua valendo 100%. Validar as mesmas regras do formulário: soma exata de
+  100,00, percentual de 0,01 a 100 com até 2 casas, código repetido na mesma
+  dimensão, código de outra filial ou inativo.
+- **Cuidados:** o separador `;` convive com o delimitador do CSV (usar aspas
+  ou outro delimitador de linhas); mensagem de erro com a linha da planilha;
+  atualizar o modelo da planilha e o texto do diálogo; reaproveitar a
+  validação do rateio (`src/lib/financeiro/rateio.ts`) em vez de duplicá-la.
 
 ### 20. Status de safra e projeto aparece como código (EM_ANDAMENTO)
 
@@ -624,9 +655,11 @@ Mesma numeração das seções acima.
   português, valores formatados, nome no lugar do código, só o que mudou
   nas listas) e o nome do registro alterado (ex.: "Fruta Açaí"), com link
   para ele.
-- **Ao corrigir:** passos "Leia o valor anterior"/"Leia o valor novo" do
-  roteiro `quem-alterou` e o passo "Escolha o formato" de `exportar`
-  (`src/ajuda/auditoria/index.tsx`), e a seção 8.4 do manual.
+- **Status:** feito na branch `feat/auditoria-legivel`.
+- **Correção:** a lista ganhou as colunas Registro (nome do registro alterado) e O que mudou (resumo em português);
+  clicar na linha abre um painel com Campo | Antes | Depois, valores formatados, nomes no lugar dos códigos
+  (buscados na hora e filtrados pela empresa) e o link Abrir. O export traz as colunas legíveis e, no fim, o ID e o
+  JSON anterior/novo para conferência técnica.
 
 ### 67. Não há "Esqueci minha senha"
 

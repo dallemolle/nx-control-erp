@@ -254,9 +254,18 @@ export const ROTEIROS: readonly Roteiro[] = [
       {
         cena: "criar",
         alvo: "criar.categoria",
-        instrucao: "Escolha a categoria e, se servirem, centro, safra e projeto",
+        instrucao: "Escolha a categoria financeira",
         explicacao: "A categoria agrupa o lançamento no fluxo de caixa e no orçamento.",
         preenche: { "criar.categoria": TARIFA.categoria },
+      },
+      {
+        cena: "criar",
+        alvo: "criar.dividir",
+        instrucao: "Se servirem, escolha centro de custo, centro de lucro, safra e projeto",
+        explicacao:
+          "Servem para separar os números nos relatórios. Cada um tem o link “Dividir”, ao lado do nome: use quando " +
+          "o valor serve a mais de uma área. Aparece uma linha por valor, com o percentual dele, e a soma tem de " +
+          "dar 100,00%. A tarifa do exemplo não precisa: deixe em “Nenhum”.",
       },
       {
         cena: "criar",

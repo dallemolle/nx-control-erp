@@ -31,6 +31,24 @@ export type ExemploTitulos = {
   baixa: BaixaExemplo;
   /** Outros títulos da lista, para a réplica não parecer vazia. */
   outrosTitulos: readonly OutroTitulo[];
+  /** O título dividido entre dois valores de uma dimensão (roteiro "Dividir"). */
+  rateio: RateioExemplo;
+};
+
+type RateioExemplo = {
+  /** A dimensão que o roteiro divide. */
+  dimensao: "centroCusto" | "centroLucro";
+  /** Rótulo do campo, como o formulário mostra. */
+  rotulo: string;
+  linhas: readonly [LinhaRateioExemplo, LinhaRateioExemplo];
+};
+
+type LinhaRateioExemplo = {
+  nome: string;
+  /** Como se digita: "50,00". */
+  percentual: string;
+  /** Como a prévia mostra: "R$ 1.500,00". */
+  valorFormatado: string;
 };
 
 type ParcelaExemplo = {

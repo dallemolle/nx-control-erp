@@ -24,7 +24,7 @@ export type OpcoesFiltroAuditoria = {
 export const LIMITE_EXPORT_AUDITORIA = 10_000;
 
 /**
- * Teto menor para o PDF: com o JSON de anterior/novo, 10.000 registros viram
+ * Teto menor para o PDF: com o texto de "O que mudou", 10.000 registros viram
  * centenas de páginas que ninguém lê. Para o histórico longo, CSV/Excel.
  */
 export const LIMITE_PDF_AUDITORIA = 2_000;

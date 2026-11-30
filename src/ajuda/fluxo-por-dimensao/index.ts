@@ -8,7 +8,8 @@ export const ajudaFluxoPorDimensao: DefinicaoAjuda = {
   cenas: { painel: CenaPainel },
   roteiros: ROTEIROS,
   observacoes: [
-    "Cada título e cada lançamento tem um valor só por dimensão: não dá para dividir um pagamento entre dois " +
-      "centros de custo. Se uma compra serve a duas áreas, lance em títulos separados.",
+    "Um título ou lançamento pode ser dividido entre dois ou mais valores da mesma dimensão (link “Dividir” " +
+      "no formulário). Aqui, cada linha recebe só a sua parte: um título de R$ 3.000,00 dividido 50% Lavoura e " +
+      "50% Pomar soma R$ 1.500,00 em cada uma, e a soma das linhas continua igual ao total.",
   ],
 };

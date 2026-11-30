@@ -22,7 +22,7 @@ import { ExportarLinks } from "../../_shared/exportar-links";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { BotaoAjuda } from "@/components/ajuda/botao-ajuda";
-import { foraDaBase, montarEditaveis, type ExtrasDoLancamento, type OpcoesDoLancamento } from "@/lib/lancamentoEditavel";
+import { foraDaBase, montarEditaveis, resumoDasDimensoes, type ExtrasDoLancamento, type OpcoesDoLancamento } from "@/lib/lancamentoEditavel";
 import { Paginacao } from "@/components/paginacao";
 import { AcoesDoLancamento } from "./acoes-do-lancamento";
 import { OpcoesDoLancamentoProvider } from "./opcoes-do-lancamento";
@@ -73,6 +73,7 @@ export default async function TesourariaPage({
   };
 
   // O lado de uma transferência que ficou em outra página só completa o par; não entra na tabela.
+  const resumosDasDimensoes = new Map(lancamentos.map((l) => [l.id, resumoDasDimensoes(l.rateioTextos)]));
   const editaveis = podeEscrever ? montarEditaveis([...lancamentos, ...outrosLados]) : {};
   // Fora das listas ativas só fica o inativo que a linha já usa: vai marcado.
   const porId = (lista: readonly { id: string; nome: string }[], id: string | null, inativo = "inativo") => {
@@ -93,10 +94,10 @@ export default async function TesourariaPage({
     const extras: ExtrasDoLancamento = {
       contasBancarias: foraDaBase(opcoesDaPagina.contasBancarias, contas),
       categorias: foraDaBase(opcoesDaPagina.categorias, [porId(categorias, lancamento.categoriaFinanceiraId, "inativa")]),
-      centrosCusto: foraDaBase(opcoesDaPagina.centrosCusto, [porId(centrosCusto, lancamento.centroCustoId)]),
-      centrosLucro: foraDaBase(opcoesDaPagina.centrosLucro, [porId(centrosLucro, lancamento.centroLucroId)]),
-      safras: foraDaBase(opcoesDaPagina.safras, [porId(safras, lancamento.safraId, "inativa")]),
-      projetos: foraDaBase(opcoesDaPagina.projetos, [porId(projetos, lancamento.projetoId)]),
+      centrosCusto: foraDaBase(opcoesDaPagina.centrosCusto, lancamento.rateio.CENTRO_CUSTO.map((l) => porId(centrosCusto, l.id))),
+      centrosLucro: foraDaBase(opcoesDaPagina.centrosLucro, lancamento.rateio.CENTRO_LUCRO.map((l) => porId(centrosLucro, l.id))),
+      safras: foraDaBase(opcoesDaPagina.safras, lancamento.rateio.SAFRA.map((l) => porId(safras, l.id, "inativa"))),
+      projetos: foraDaBase(opcoesDaPagina.projetos, lancamento.rateio.PROJETO.map((l) => porId(projetos, l.id))),
     };
     // Manda só as listas com algo: a linha comum não leva nada além do próprio lançamento.
     return Object.fromEntries(Object.entries(extras).filter(([, lista]) => lista.length > 0));
@@ -217,7 +218,12 @@ export default async function TesourariaPage({
                     <span className="ml-2 text-xs text-muted-foreground">{lancamento.numeroComprovante}</span>
                   ) : null}
                 </TableCell>
-                <TableCell>{lancamento.descricao}</TableCell>
+                <TableCell>
+                  {lancamento.descricao}
+                  {resumosDasDimensoes.get(lancamento.id) ? (
+                    <p className="text-xs text-muted-foreground">{resumosDasDimensoes.get(lancamento.id)}</p>
+                  ) : null}
+                </TableCell>
                 {podeEscrever ? (
                   <TableCell>
                     {editaveis[lancamento.id] ? (

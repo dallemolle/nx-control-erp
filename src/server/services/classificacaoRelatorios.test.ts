@@ -35,7 +35,7 @@ describe("filtro de classificação nos relatórios", () => {
         origem: classificacaoFiscal ? "MANUAL" : "TRANSFERENCIA",
         conciliado: true,
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        safraId,
+        rateios: { create: [{ dimensao: "SAFRA", safraId, percentual: 100 }] },
         classificacaoFiscal,
         usuarioId: fixture.usuarioId,
       },
@@ -52,7 +52,7 @@ describe("filtro de classificação nos relatórios", () => {
         dataEmissao: hoje,
         dataCompetencia: hoje,
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        safraId,
+        rateios: { create: [{ dimensao: "SAFRA", safraId, percentual: 100 }] },
         classificacaoFiscal,
         parcelas: {
           create: [{ numero: 1, dataVencimento: meioDoProximoMes, valorOriginal: valor, valorAtualizado: valor, status: "A_VENCER" }],

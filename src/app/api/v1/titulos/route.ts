@@ -3,9 +3,11 @@ import {
   carregarCadastrosParaResolucao,
   resolverContraparte,
   resolverCategoriaFinanceira,
-  resolverCodigoOpcional,
   resolverContaBancariaOpcional,
 } from "@/server/services/resolucaoCadastros";
+import { dimensoesParaApi, resolverRateioDaApi, type RateioNaApi } from "@/server/api/rateioDaApi";
+import { prisma } from "@/server/db/client";
+import { SELECT_RATEIO_COM_CADASTRO } from "@/server/services/rateio";
 import { tituloSchema } from "@/lib/schemas/titulo";
 import { criarTitulo, listarTitulosPaginado } from "@/server/services/titulo";
 import { requirePermission } from "@/server/auth/permissions";
@@ -22,6 +24,7 @@ type CorpoTitulo = {
   centroLucro?: string;
   safra?: string;
   projeto?: string;
+  rateio?: RateioNaApi;
   contaBancariaAgencia?: string;
   contaBancariaConta?: string;
   formaPagamento?: string;
@@ -63,38 +66,7 @@ export async function POST(request: Request): Promise<Response> {
       erros,
       camposComErroResolucao,
     );
-    const centroCustoId = resolverCodigoOpcional(
-      cadastros.mapaCentroCusto,
-      corpo.centroCusto,
-      "Centro de custo",
-      "centroCusto",
-      erros,
-      camposComErroResolucao,
-    );
-    const centroLucroId = resolverCodigoOpcional(
-      cadastros.mapaCentroLucro,
-      corpo.centroLucro,
-      "Centro de lucro",
-      "centroLucro",
-      erros,
-      camposComErroResolucao,
-    );
-    const safraId = resolverCodigoOpcional(
-      cadastros.mapaSafra,
-      corpo.safra,
-      "Safra",
-      "safra",
-      erros,
-      camposComErroResolucao,
-    );
-    const projetoId = resolverCodigoOpcional(
-      cadastros.mapaProjeto,
-      corpo.projeto,
-      "Projeto",
-      "projeto",
-      erros,
-      camposComErroResolucao,
-    );
+    const rateio = resolverRateioDaApi(cadastros, corpo, erros, camposComErroResolucao);
     const contaBancariaId = resolverContaBancariaOpcional(
       cadastros,
       corpo.contaBancariaAgencia,
@@ -113,10 +85,10 @@ export async function POST(request: Request): Promise<Response> {
       dataEmissao: corpo.dataEmissao,
       dataCompetencia: corpo.dataCompetencia,
       categoriaFinanceiraId,
-      centroCustoId,
-      centroLucroId,
-      safraId,
-      projetoId,
+      rateioCentroCusto: rateio.CENTRO_CUSTO,
+      rateioCentroLucro: rateio.CENTRO_LUCRO,
+      rateioSafra: rateio.SAFRA,
+      rateioProjeto: rateio.PROJETO,
       contaBancariaId,
       formaPagamento: corpo.formaPagamento,
       classificacaoFiscal: corpo.classificacaoFiscal,
@@ -134,7 +106,11 @@ export async function POST(request: Request): Promise<Response> {
     });
 
     const titulo = await criarTitulo(sessao, corpo.tipo, dados);
-    return Response.json(titulo, { status: 201 });
+    const rateios = await prisma.rateioTitulo.findMany({
+      where: { tituloId: titulo.id },
+      select: SELECT_RATEIO_COM_CADASTRO,
+    });
+    return Response.json({ ...titulo, ...dimensoesParaApi(rateios) }, { status: 201 });
   });
 }
 
@@ -154,6 +130,7 @@ export async function GET(request: Request): Promise<Response> {
       { classificacao: classificacaoDaQuery(url) },
       paginacaoDaQuery(url),
     );
-    return Response.json(pagina, { status: 200 });
+    const itens = pagina.itens.map(({ rateios, ...titulo }) => ({ ...titulo, ...dimensoesParaApi(rateios) }));
+    return Response.json({ ...pagina, itens }, { status: 200 });
   });
 }

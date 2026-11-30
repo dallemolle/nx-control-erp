@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 
 vi.mock("@vercel/blob", () => ({
   put: vi.fn(async (pathname: string) => ({ url: `https://blob.test/${pathname}` })),
@@ -23,10 +24,10 @@ describe("anexo (Vercel Blob mockado — não é o banco de dados)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],

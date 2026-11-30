@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { FilialSomenteLeituraError, PermissionError } from "@/server/auth/permissions";
 import { SEM_VALOR } from "@/lib/schemas/enums";
@@ -7,6 +8,7 @@ import { criarTitulo, criarTituloInterno, atualizarTitulo, listarTitulos, altera
 import { renegociarParcela } from "./renegociacao";
 import { registrarBaixa, BaixaPendenteError } from "./baixa";
 import { formatarMoeda } from "@/lib/formatacao";
+import { tituloHeaderSchema, tituloSchema } from "@/lib/schemas/titulo";
 
 describe("parcelaBateFiltroDeParcela (pura)", () => {
   test("sem filtro nenhum, sempre bate", () => {
@@ -67,10 +69,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: fixture.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 1000 }],
@@ -88,10 +90,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 800 }],
@@ -109,10 +111,10 @@ describe("titulo (filial-scoped)", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        centroCustoId: "",
-        centroLucroId: "",
-        safraId: "",
-        projetoId: "",
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         contaBancariaId: "",
         formaPagamento: "",
         parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -127,10 +129,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -142,10 +144,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: titulo.dataEmissao,
       dataCompetencia: titulo.dataCompetencia,
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
     });
@@ -160,10 +162,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date("2020-01-01"), valorOriginal: 100 }],
@@ -185,10 +187,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -227,10 +229,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: categoriaDaIrma.id,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -255,19 +257,15 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: SEM_VALOR,
-      centroLucroId: SEM_VALOR,
-      safraId: SEM_VALOR,
-      projetoId: SEM_VALOR,
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: SEM_VALOR,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 500 }],
     });
 
-    expect(titulo.centroCustoId).toBeNull();
-    expect(titulo.centroLucroId).toBeNull();
-    expect(titulo.safraId).toBeNull();
-    expect(titulo.projetoId).toBeNull();
     expect(titulo.contaBancariaId).toBeNull();
   });
 
@@ -278,10 +276,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date("2026-01-10T00:00:00.000Z"),
       dataCompetencia: new Date("2026-01-10T00:00:00.000Z"),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: SEM_VALOR,
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: fixture.contaBancariaId,
       formaPagamento: "",
     };
@@ -317,10 +315,10 @@ describe("titulo (filial-scoped)", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: categoriaDaIrma.id,
-        centroCustoId: "",
-        centroLucroId: "",
-        safraId: "",
-        projetoId: "",
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         contaBancariaId: "",
         formaPagamento: "",
         parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -350,10 +348,10 @@ describe("titulo (filial-scoped)", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-        centroCustoId: "",
-        centroLucroId: "",
-        safraId: "",
-        projetoId: "",
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         contaBancariaId: "",
         formaPagamento: "",
         parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -371,10 +369,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date("2020-01-01"), valorOriginal: 900 }],
@@ -397,10 +395,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -419,10 +417,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 1000 }],
@@ -459,10 +457,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: categoria.id,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -484,10 +482,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -509,17 +507,17 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: centroCusto.id,
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: rateioUnico(centroCusto.id),
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { centroCustoId: centroCusto.id });
-    expect(filtrados.every((t) => t.centroCustoId === centroCusto.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.centroCustoId === centroCusto.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -534,17 +532,17 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: centroLucro.id,
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: rateioUnico(centroLucro.id),
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { centroLucroId: centroLucro.id });
-    expect(filtrados.every((t) => t.centroLucroId === centroLucro.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.centroLucroId === centroLucro.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -564,17 +562,17 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: safra.id,
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: rateioUnico(safra.id),
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { safraId: safra.id });
-    expect(filtrados.every((t) => t.safraId === safra.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.safraId === safra.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -589,17 +587,17 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: projeto.id,
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: rateioUnico(projeto.id),
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
     });
 
     const filtrados = await listarTitulos(fixture.filialId, "PAGAR", { projetoId: projeto.id });
-    expect(filtrados.every((t) => t.projetoId === projeto.id)).toBe(true);
+    expect(filtrados.every((t) => t.rateios.some((r) => r.projetoId === projeto.id))).toBe(true);
     expect(filtrados.some((t) => t.id === titulo.id)).toBe(true);
   });
 
@@ -610,10 +608,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -634,10 +632,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date("2027-03-10T00:00:00.000Z"), valorOriginal: 100 }],
@@ -666,10 +664,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: categoriaCombo.id,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -682,10 +680,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: categoriaCombo.id,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -720,10 +718,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: categoriaDaIrma.id,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -746,10 +744,10 @@ describe("titulo (filial-scoped)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: "",
       formaPagamento: "",
       parcelas: [
@@ -791,6 +789,10 @@ describe("criarTituloInterno (núcleo usado por outros módulos)", () => {
         dataEmissao: new Date("2026-11-09"),
         dataCompetencia: new Date("2026-11-09"),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         parcelas: [{ numero: 1, dataVencimento: new Date("2026-11-16"), valorOriginal: 240 }],
       },
       prisma,
@@ -809,6 +811,10 @@ describe("criarTituloInterno (núcleo usado por outros módulos)", () => {
         dataEmissao: new Date(),
         dataCompetencia: new Date(),
         categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+        rateioCentroCusto: [],
+        rateioCentroLucro: [],
+        rateioSafra: [],
+        rateioProjeto: [],
         parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 1 }],
       }),
     ).rejects.toThrow(PermissionError);
@@ -830,10 +836,10 @@ describe("título e contraparte inativa", () => {
     dataEmissao: new Date("2026-11-20"),
     dataCompetencia: new Date("2026-11-20"),
     categoriaFinanceiraId: fixture.categoriaFinanceiraId,
-    centroCustoId: "",
-    centroLucroId: "",
-    safraId: "",
-    projetoId: "",
+    rateioCentroCusto: [],
+    rateioCentroLucro: [],
+    rateioSafra: [],
+    rateioProjeto: [],
     contaBancariaId: "",
     formaPagamento: "",
     parcelas: [{ numero: 1, dataVencimento: new Date("2026-12-20"), valorOriginal: 100 }],
@@ -890,10 +896,10 @@ describe("título com categoria e dimensões inativas", () => {
     dataEmissao: new Date("2026-11-20"),
     dataCompetencia: new Date("2026-11-20"),
     categoriaFinanceiraId,
-    centroCustoId,
-    centroLucroId: "",
-    safraId: "",
-    projetoId: "",
+    rateioCentroCusto: rateioUnico(centroCustoId),
+    rateioCentroLucro: [],
+    rateioSafra: [],
+    rateioProjeto: [],
     contaBancariaId: "",
     formaPagamento: "",
     parcelas: [{ numero: 1, dataVencimento: new Date("2026-12-20"), valorOriginal: 100 }],
@@ -931,5 +937,167 @@ describe("título com categoria e dimensões inativas", () => {
     await expect(
       atualizarTitulo(fixture.sessao, titulo.id, dados(categoria.id, outroCentro.id)),
     ).rejects.toThrow("Centro de custo inativo");
+  });
+});
+
+describe("título com rateio por dimensão", () => {
+  let fixture: FixtureFinanceiro;
+  let seq = 0;
+  beforeAll(async () => {
+    fixture = await criarFixtureFinanceiro("TITRATEIO");
+  });
+  afterAll(async () => {
+    await limparFixtureFinanceiro(fixture);
+  });
+
+  const novoCentro = (nome: string) =>
+    prisma.centroCusto.create({
+      data: { filialId: fixture.filialId, nome, codigo: `RT-${Date.now()}-${seq++}` },
+    });
+
+  const dados = (rateioCentroCusto: { id: string; percentual: number }[], documento: string) => ({
+    contraparteId: fixture.fornecedorId,
+    documento,
+    dataEmissao: new Date(),
+    dataCompetencia: new Date(),
+    categoriaFinanceiraId: fixture.categoriaFinanceiraId,
+    rateioCentroCusto,
+    rateioCentroLucro: [],
+    rateioSafra: [],
+    rateioProjeto: [],
+    contaBancariaId: "",
+    formaPagamento: "",
+  });
+  const parcelas = [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }];
+  const meioAMeio = (a: string, b: string) => [
+    { id: a, percentual: 50 },
+    { id: b, percentual: 50 },
+  ];
+
+  test("criar com {A 50, B 50} grava duas linhas", async () => {
+    const a = await novoCentro("Centro A");
+    const b = await novoCentro("Centro B");
+    const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
+      ...dados(meioAMeio(a.id, b.id), "NF-RATEIO-2"),
+      parcelas,
+    });
+    const linhas = await prisma.rateioTitulo.findMany({ where: { tituloId: titulo.id } });
+    expect(linhas).toHaveLength(2);
+    expect(linhas.map((l) => Number(l.percentual))).toEqual([50, 50]);
+    expect(linhas.every((l) => l.dimensao === "CENTRO_CUSTO")).toBe(true);
+    const auditoria = await prisma.auditLog.findFirstOrThrow({
+      where: { entidade: "Titulo", entidadeId: titulo.id, acao: "CRIAR" },
+    });
+    expect((auditoria.valorNovo as Record<string, unknown>).rateioCentroCusto).toBe("Centro A 50% · Centro B 50%");
+  });
+
+  test("criar com um valor só a 100% grava uma linha de rateio", async () => {
+    const a = await novoCentro("Centro Único");
+    const titulo = await criarTitulo(fixture.sessao, "PAGAR", { ...dados(rateioUnico(a.id), "NF-RATEIO-1"), parcelas });
+    expect(await prisma.rateioTitulo.count({ where: { tituloId: titulo.id } })).toBe(1);
+  });
+
+  test("editar trocando para {A 100}: uma linha, e a auditoria traz o texto antes e depois", async () => {
+    const a = await novoCentro("Centro Alfa");
+    const b = await novoCentro("Centro Beta");
+    const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
+      ...dados(meioAMeio(a.id, b.id), "NF-RATEIO-EDIT"),
+      parcelas,
+    });
+    await atualizarTitulo(fixture.sessao, titulo.id, dados(rateioUnico(a.id), "NF-RATEIO-EDIT"));
+
+    const linhas = await prisma.rateioTitulo.findMany({ where: { tituloId: titulo.id } });
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].centroCustoId).toBe(a.id);
+    const auditoria = await prisma.auditLog.findFirstOrThrow({
+      where: { entidade: "Titulo", entidadeId: titulo.id, acao: "ATUALIZAR" },
+    });
+    expect((auditoria.valorAnterior as Record<string, unknown>).rateioCentroCusto).toBe(
+      "Centro Alfa 50% · Centro Beta 50%",
+    );
+    expect((auditoria.valorNovo as Record<string, unknown>).rateioCentroCusto).toBe("Centro Alfa");
+  });
+
+  test("editar só o percentual de um centro que ficou inativo continua aceito", async () => {
+    const a = await novoCentro("Centro Que Fecha");
+    const b = await novoCentro("Centro Que Fica");
+    const titulo = await criarTitulo(fixture.sessao, "PAGAR", {
+      ...dados(meioAMeio(a.id, b.id), "NF-RATEIO-INATIVO"),
+      parcelas,
+    });
+    await prisma.centroCusto.update({ where: { id: a.id }, data: { ativo: false } });
+    await atualizarTitulo(
+      fixture.sessao,
+      titulo.id,
+      dados(
+        [
+          { id: a.id, percentual: 70 },
+          { id: b.id, percentual: 30 },
+        ],
+        "NF-RATEIO-INATIVO",
+      ),
+    );
+    const linhas = await prisma.rateioTitulo.findMany({
+      where: { tituloId: titulo.id },
+      orderBy: { percentual: "desc" },
+    });
+    expect(linhas.map((l) => Number(l.percentual))).toEqual([70, 30]);
+  });
+
+  test("rateio que não soma 100% é recusado e não grava nada", async () => {
+    const a = await novoCentro("Centro Soma");
+    await expect(
+      criarTitulo(fixture.sessao, "PAGAR", { ...dados([{ id: a.id, percentual: 60 }], "NF-RATEIO-SOMA"), parcelas }),
+    ).rejects.toThrow("Centro de custo: a soma dá 60,00%");
+    expect(await prisma.titulo.count({ where: { filialId: fixture.filialId, documento: "NF-RATEIO-SOMA" } })).toBe(0);
+  });
+
+  test("listarTitulos filtra pelo rateio: acha o título dividido A/B pelo B", async () => {
+    const a = await novoCentro("Centro Filtro A");
+    const b = await novoCentro("Centro Filtro B");
+    const dividido = await criarTitulo(fixture.sessao, "PAGAR", {
+      ...dados(meioAMeio(a.id, b.id), "NF-RATEIO-FILTRO"),
+      parcelas,
+    });
+    const soDoA = await criarTitulo(fixture.sessao, "PAGAR", {
+      ...dados(rateioUnico(a.id), "NF-RATEIO-SO-A"),
+      parcelas,
+    });
+
+    const doB = await listarTitulos(fixture.filialId, "PAGAR", { centroCustoId: b.id });
+    expect(doB.map((t) => t.id)).toEqual([dividido.id]);
+    expect(doB[0].rateios.map((r) => r.centroCusto?.nome).sort()).toEqual(["Centro Filtro A", "Centro Filtro B"]);
+    const doA = await listarTitulos(fixture.filialId, "PAGAR", { centroCustoId: a.id });
+    expect(doA.map((t) => t.id).sort()).toEqual([dividido.id, soDoA.id].sort());
+  });
+});
+
+describe("tituloSchema com o rateio ausente", () => {
+  const base = {
+    contraparteId: "f1",
+    documento: "D",
+    dataEmissao: "2026-01-01",
+    dataCompetencia: "2026-01-01",
+    categoriaFinanceiraId: "c1",
+  };
+
+  test("sem as quatro chaves, cada uma vira lista vazia (tituloSchema e tituloHeaderSchema)", () => {
+    const completo = tituloSchema.parse({
+      ...base,
+      parcelas: [{ numero: 1, dataVencimento: "2026-02-01", valorOriginal: 10 }],
+    });
+    const cabecalho = tituloHeaderSchema.parse(base);
+    for (const dados of [completo, cabecalho]) {
+      expect(dados.rateioCentroCusto).toEqual([]);
+      expect(dados.rateioCentroLucro).toEqual([]);
+      expect(dados.rateioSafra).toEqual([]);
+      expect(dados.rateioProjeto).toEqual([]);
+    }
+  });
+
+  test("um id simples vira uma linha de 100%", () => {
+    expect(tituloHeaderSchema.parse({ ...base, rateioSafra: "s1" }).rateioSafra).toEqual([
+      { id: "s1", percentual: 100 },
+    ]);
   });
 });

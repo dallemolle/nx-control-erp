@@ -15,6 +15,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ClassificacaoFiscal, TipoTitulo } from "@prisma/client";
 import { SEM_VALOR } from "@/lib/schemas/enums";
+import { CampoDimensaoComRateio } from "@/components/campo-dimensao-com-rateio";
+import { opcoesParaRateio } from "@/components/campo-dimensao-com-rateio-logica";
+import { CAMPO_RATEIO, type RateioPorDimensao } from "@/lib/financeiro/rateio";
 import { criarTituloAction, atualizarTituloAction, type FormState } from "./actions";
 import { SecaoDocumentoFiscal, type DocumentoFiscalEditavel } from "./secao-documento-fiscal";
 import { useAcaoDoDialogo } from "../../_shared/use-acao-do-dialogo";
@@ -43,10 +46,10 @@ export type TituloEditavel = DocumentoFiscalEditavel & {
   dataEmissao: string;
   dataCompetencia: string;
   categoriaFinanceiraId: string;
-  centroCustoId: string | null;
-  centroLucroId: string | null;
-  safraId: string | null;
-  projetoId: string | null;
+  /** Rateio gravado de cada dimensão (vazio = sem valor). */
+  rateio: RateioPorDimensao;
+  /** Total do título (soma das parcelas), em reais, para a prévia do rateio na edição. */
+  valorTotal?: number;
   contaBancariaId: string | null;
   formaPagamento: string | null;
 };
@@ -90,6 +93,10 @@ export function TituloDialogForm({
   const [parcelas, setParcelas] = useState<ParcelaLinha[]>([
     { numero: 1, dataVencimento: "", valorOriginal: "" },
   ]);
+
+  // Prévia do rateio em R$: na criação, a soma das parcelas digitadas; na edição, o total do título.
+  const somaDigitada = parcelas.reduce((soma, p) => soma + (Number(p.valorOriginal) || 0), 0);
+  const valorTotal = titulo ? titulo.valorTotal : somaDigitada > 0 ? somaDigitada : undefined;
 
   const [classificacao, setClassificacao] = useState<ClassificacaoFiscal>(titulo?.classificacaoFiscal ?? "FISCAL");
   // Inativo não recebe título novo; na edição, o já escolhido continua na lista, marcado.
@@ -191,47 +198,31 @@ export function TituloDialogForm({
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            {[
-              {
-                nome: "centroCustoId",
-                label: "Centro de custo",
-                opcoes: centrosCusto,
-                atual: titulo?.centroCustoId,
-                inativo: "inativo" as const,
-              },
-              {
-                nome: "centroLucroId",
-                label: "Centro de lucro",
-                opcoes: centrosLucro,
-                atual: titulo?.centroLucroId,
-                inativo: "inativo" as const,
-              },
-              { nome: "safraId", label: "Safra", opcoes: safras, atual: titulo?.safraId, inativo: "inativa" as const },
-              {
-                nome: "projetoId",
-                label: "Projeto",
-                opcoes: projetos,
-                atual: titulo?.projetoId,
-                inativo: "inativo" as const,
-              },
-            ].map((campo) => (
-              <div key={campo.nome} className="space-y-2">
-                <Label htmlFor={campo.nome}>{campo.label}</Label>
-                <Select name={campo.nome} defaultValue={opcional(campo.atual)}>
-                  <SelectTrigger id={campo.nome} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={SEM_VALOR}>Nenhum</SelectItem>
-                    {opcoesEmUso(campo.opcoes, campo.atual).map((opcao) => (
-                      <SelectItem key={opcao.id} value={opcao.id}>
-                        {nomeDaOpcao(opcao, campo.inativo)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ))}
+            {(
+              [
+                { dimensao: "CENTRO_CUSTO", opcoes: centrosCusto, inativo: "inativo", vazio: "Nenhum" },
+                { dimensao: "CENTRO_LUCRO", opcoes: centrosLucro, inativo: "inativo", vazio: "Nenhum" },
+                { dimensao: "SAFRA", opcoes: safras, inativo: "inativa", vazio: "Nenhuma" },
+                { dimensao: "PROJETO", opcoes: projetos, inativo: "inativo", vazio: "Nenhum" },
+              ] as const
+            ).map((campo) => {
+              const atual = titulo?.rateio[campo.dimensao] ?? [];
+              return (
+                <CampoDimensaoComRateio
+                  key={campo.dimensao}
+                  dimensao={campo.dimensao}
+                  nome={CAMPO_RATEIO[campo.dimensao]}
+                  opcoes={opcoesParaRateio(
+                    campo.opcoes,
+                    atual.map((l) => l.id),
+                    campo.inativo,
+                  )}
+                  atual={atual}
+                  valorTotal={valorTotal}
+                  rotuloVazio={campo.vazio}
+                />
+              );
+            })}
           </div>
 
           <div className="space-y-2">

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rateioUnico } from "@/lib/financeiro/rateio";
 import { prisma } from "@/server/db/client";
 import { PermissionError } from "@/server/auth/permissions";
 import { criarFixtureFinanceiro, limparFixtureFinanceiro, type FixtureFinanceiro } from "./financeiroTestFixtures";
@@ -47,10 +48,10 @@ describe("baixa (fluxo de aprovação)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fx.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: fx.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: valor }],
@@ -318,7 +319,7 @@ describe("baixa (fluxo de aprovação)", () => {
     expect(lancamento.categoriaFinanceiraId).toBe(fixtureTesouraria.categoriaFinanceiraId);
   });
 
-  test("aprovarBaixa copia centro de custo, centro de lucro, safra e projeto do titulo", async () => {
+  test("aprovarBaixa não copia as dimensões do titulo para o lancamento (relatórios caem no título)", async () => {
     const centroCusto = await prisma.centroCusto.create({
       data: { filialId: fixtureTesouraria.filialId, nome: "Centro Baixa", codigo: "CXB" },
     });
@@ -343,10 +344,10 @@ describe("baixa (fluxo de aprovação)", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fixtureTesouraria.categoriaFinanceiraId,
-      centroCustoId: centroCusto.id,
-      centroLucroId: centroLucro.id,
-      safraId: safra.id,
-      projetoId: projeto.id,
+      rateioCentroCusto: rateioUnico(centroCusto.id),
+      rateioCentroLucro: rateioUnico(centroLucro.id),
+      rateioSafra: rateioUnico(safra.id),
+      rateioProjeto: rateioUnico(projeto.id),
       contaBancariaId: fixtureTesouraria.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 350 }],
@@ -364,10 +365,9 @@ describe("baixa (fluxo de aprovação)", () => {
     await aprovarBaixa(fixtureTesouraria.sessao, baixa.id);
 
     const lancamento = await prisma.lancamentoBancario.findFirstOrThrow({ where: { baixaId: baixa.id } });
-    expect(lancamento.centroCustoId).toBe(centroCusto.id);
-    expect(lancamento.centroLucroId).toBe(centroLucro.id);
-    expect(lancamento.safraId).toBe(safra.id);
-    expect(lancamento.projetoId).toBe(projeto.id);
+    expect(await prisma.rateioLancamento.count({ where: { lancamentoId: lancamento.id } })).toBe(0);
+    // O rateio continua no título.
+    expect(await prisma.rateioTitulo.count({ where: { tituloId: titulo.id } })).toBe(4);
   });
 
   test("efetivarBaixa aprova sem exigir titulo:aprovar (usada pela venda à vista)", async () => {
@@ -517,10 +517,10 @@ describe("segregação na aprovação", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fx.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: fx.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -594,10 +594,10 @@ describe("estorno de baixa", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: f.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: f.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: valor }],
@@ -758,10 +758,10 @@ describe("segregação no estorno", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: fx.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: fx.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],
@@ -824,10 +824,10 @@ describe("rejeição em aberto e dispensa", () => {
       dataEmissao: new Date(),
       dataCompetencia: new Date(),
       categoriaFinanceiraId: f.categoriaFinanceiraId,
-      centroCustoId: "",
-      centroLucroId: "",
-      safraId: "",
-      projetoId: "",
+      rateioCentroCusto: [],
+      rateioCentroLucro: [],
+      rateioSafra: [],
+      rateioProjeto: [],
       contaBancariaId: f.contaBancariaId,
       formaPagamento: "",
       parcelas: [{ numero: 1, dataVencimento: new Date(), valorOriginal: 100 }],

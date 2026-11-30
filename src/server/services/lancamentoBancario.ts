@@ -3,10 +3,11 @@ import { prisma } from "@/server/db/client";
 import { requirePermission, requireAlteracaoFilial } from "@/server/auth/permissions";
 import { registrarAuditoria } from "@/server/audit/registrar";
 import type { SessaoAtiva } from "@/server/auth/sessao";
-import type {
-  LancamentoManualFormValues,
-  TransferenciaFormValues,
-  SaldoBancarioFormValues,
+import {
+  rateioDaEntrada,
+  type LancamentoManualEntrada,
+  type TransferenciaFormValues,
+  type SaldoBancarioFormValues,
 } from "@/lib/schemas/lancamentoBancario";
 import { SEM_VALOR } from "@/lib/schemas/enums";
 import {
@@ -21,6 +22,14 @@ import {
   type Paginacao,
 } from "@/server/services/paginacao";
 import { validarReferenciasDoLancamento } from "@/server/services/referenciasDoLancamento";
+import { textoDoRateio, type RateioPorDimensao } from "@/lib/financeiro/rateio";
+import {
+  gravarRateioDoLancamento,
+  rateioDasLinhas,
+  SELECT_RATEIO,
+  textosDoRateio,
+  type CampoRateio,
+} from "@/server/services/rateio";
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { Prisma, type LancamentoBancario, type TipoComprovante } from "@prisma/client";
 
@@ -53,8 +62,8 @@ function mesmoDiaUtc(a: Date, b: Date): boolean {
   return a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
 }
 
-/** Campos que a correção pode mudar, no formato gravado na auditoria. */
-function camposEditaveis(l: LancamentoBancario) {
+/** Campos que a correção pode mudar, no formato gravado na auditoria (o rateio entra como texto legível). */
+function camposEditaveis(l: LancamentoBancario, textos: Record<CampoRateio, string>) {
   return {
     contaBancariaId: l.contaBancariaId,
     tipo: l.tipo,
@@ -62,10 +71,7 @@ function camposEditaveis(l: LancamentoBancario) {
     valor: l.valor,
     descricao: l.descricao,
     categoriaFinanceiraId: l.categoriaFinanceiraId,
-    centroCustoId: l.centroCustoId,
-    centroLucroId: l.centroLucroId,
-    safraId: l.safraId,
-    projetoId: l.projetoId,
+    ...textos,
     classificacaoFiscal: l.classificacaoFiscal,
     tipoComprovante: l.tipoComprovante,
     numeroComprovante: l.numeroComprovante,
@@ -82,6 +88,62 @@ const ORDEM_LISTAGEM_LANCAMENTOS: Prisma.LancamentoBancarioOrderByWithRelationIn
   { data: "desc" },
   { id: "desc" },
 ];
+
+const SELECT_RATEIO_COM_NOMES = {
+  ...SELECT_RATEIO,
+  centroCusto: { select: { nome: true, codigo: true } },
+  centroLucro: { select: { nome: true, codigo: true } },
+  safra: { select: { nome: true } },
+  projeto: { select: { nome: true, codigo: true } },
+} satisfies Prisma.RateioLancamentoSelect;
+
+/** Tela da Tesouraria: o lançamento manual traz o rateio dele; o de baixa, o do título. */
+const INCLUDE_LISTAGEM_TELA = {
+  contaBancaria: { include: { banco: true } },
+  rateios: { select: SELECT_RATEIO_COM_NOMES },
+  baixa: {
+    select: { parcela: { select: { titulo: { select: { rateios: { select: SELECT_RATEIO_COM_NOMES } } } } } },
+  },
+} satisfies Prisma.LancamentoBancarioInclude;
+
+type LinhaDeRateioComNomes = Prisma.RateioLancamentoGetPayload<{ select: typeof SELECT_RATEIO_COM_NOMES }>;
+
+function nomeDaLinha(l: LinhaDeRateioComNomes): string {
+  return (l.centroCusto ?? l.centroLucro ?? l.safra ?? l.projeto)?.nome ?? "";
+}
+
+/**
+ * Acrescenta ao lançamento o `rateio` (do título, se for baixa) e os textos legíveis dele ("Lavoura 50% · Pomar 50%")
+ * por campo, com os nomes em ordem alfabética.
+ */
+function comRateio<
+  T extends {
+    origem: string;
+    rateios: LinhaDeRateioComNomes[];
+    baixa: { parcela: { titulo: { rateios: LinhaDeRateioComNomes[] } } } | null;
+  },
+>(l: T) {
+  const linhas = l.origem === "BAIXA" && l.baixa ? l.baixa.parcela.titulo.rateios : l.rateios;
+  const rateio = rateioDasLinhas(linhas);
+  const nomes = new Map<string, string>();
+  for (const linha of linhas) {
+    const id = linha.centroCustoId ?? linha.centroLucroId ?? linha.safraId ?? linha.projetoId;
+    if (id) nomes.set(id, nomeDaLinha(linha));
+  }
+  const nome = (id: string) => nomes.get(id) ?? id;
+  const texto = (dimensao: keyof RateioPorDimensao) =>
+    textoDoRateio(
+      [...rateio[dimensao]].sort((a, b) => nome(a.id).localeCompare(nome(b.id), "pt-BR")),
+      nome,
+    );
+  const rateioTextos: Record<CampoRateio, string> = {
+    rateioCentroCusto: texto("CENTRO_CUSTO"),
+    rateioCentroLucro: texto("CENTRO_LUCRO"),
+    rateioSafra: texto("SAFRA"),
+    rateioProjeto: texto("PROJETO"),
+  };
+  return { ...l, rateio, rateioTextos };
+}
 
 export async function listarLancamentos(filialId: string, opcoes: { classificacao?: FiltroClassificacao } = {}) {
   return prisma.lancamentoBancario.findMany({
@@ -110,7 +172,7 @@ export async function listarLancamentosDaPagina(
 
   const lancamentos = await prisma.lancamentoBancario.findMany({
     where,
-    include: { contaBancaria: { include: { banco: true } } },
+    include: INCLUDE_LISTAGEM_TELA,
     orderBy: ORDEM_LISTAGEM_LANCAMENTOS,
     skip: (paginaSegura - 1) * LANCAMENTOS_POR_PAGINA,
     take: LANCAMENTOS_POR_PAGINA,
@@ -124,11 +186,17 @@ export async function listarLancamentosDaPagina(
   const outrosLados = partidas.length
     ? await prisma.lancamentoBancario.findMany({
         where: { filialId, transferenciaId: { in: partidas }, id: { notIn: lancamentos.map((l) => l.id) } },
-        include: { contaBancaria: { include: { banco: true } } },
+        include: INCLUDE_LISTAGEM_TELA,
       })
     : [];
 
-  return { lancamentos, outrosLados, pagina: paginaSegura, totalPaginas, total };
+  return {
+    lancamentos: lancamentos.map(comRateio),
+    outrosLados: outrosLados.map(comRateio),
+    pagina: paginaSegura,
+    totalPaginas,
+    total,
+  };
 }
 
 /** Versão da API: uma página por vez, ordenada por data (mais recente primeiro). */
@@ -149,7 +217,7 @@ export async function listarLancamentosPaginado(
 
   const linhas = await prisma.lancamentoBancario.findMany({
     where,
-    include: { contaBancaria: { include: { banco: true } } },
+    include: INCLUDE_LISTAGEM_TELA,
     orderBy: ORDEM_LISTAGEM_LANCAMENTOS,
     ...argumentosDeCursor(paginacao),
   });
@@ -217,24 +285,15 @@ export async function listarResumoContas(filialId: string) {
   return resumos.filter((resumo) => resumo !== null);
 }
 
-export async function criarLancamentoManual(sessao: SessaoAtiva, dados: LancamentoManualFormValues) {
+export async function criarLancamentoManual(sessao: SessaoAtiva, dados: LancamentoManualEntrada) {
   requirePermission(sessao.perfil, "lancamento:escrever");
   requireAlteracaoFilial(sessao.podeAlterarFilial);
 
   const conta = await buscarContaDaFilial(sessao.filialId, dados.contaBancariaId);
 
   const categoriaFinanceiraId = normalizarOpcional(dados.categoriaFinanceiraId);
-  const centroCustoId = normalizarOpcional(dados.centroCustoId);
-  const centroLucroId = normalizarOpcional(dados.centroLucroId);
-  const safraId = normalizarOpcional(dados.safraId);
-  const projetoId = normalizarOpcional(dados.projetoId);
-  await validarReferenciasDoLancamento(sessao.filialId, {
-    categoriaFinanceiraId,
-    centroCustoId,
-    centroLucroId,
-    safraId,
-    projetoId,
-  });
+  const rateio = rateioDaEntrada(dados);
+  await validarReferenciasDoLancamento(sessao.filialId, { categoriaFinanceiraId, rateio });
 
   const classificacaoFiscal = dados.classificacaoFiscal ?? "FISCAL";
   const tipoComprovante = normalizarOpcional(dados.tipoComprovante) as TipoComprovante | null;
@@ -249,10 +308,6 @@ export async function criarLancamentoManual(sessao: SessaoAtiva, dados: Lancamen
     descricao: dados.descricao,
     origem: "MANUAL" as const,
     categoriaFinanceiraId,
-    centroCustoId,
-    centroLucroId,
-    safraId,
-    projetoId,
     classificacaoFiscal,
     tipoComprovante,
     numeroComprovante: normalizarOpcional(dados.numeroComprovante),
@@ -261,7 +316,13 @@ export async function criarLancamentoManual(sessao: SessaoAtiva, dados: Lancamen
     usuarioId: sessao.usuarioId,
   };
 
-  const lancamento = await prisma.lancamentoBancario.create({ data: dadosNormalizados });
+  const lancamento = await prisma.$transaction(async (tx) => {
+    const criado = await tx.lancamentoBancario.create({
+      data: dadosNormalizados,
+    });
+    await gravarRateioDoLancamento(tx, criado.id, rateio);
+    return criado;
+  });
 
   await registrarAuditoria({
     empresaId: sessao.empresaId,
@@ -271,7 +332,7 @@ export async function criarLancamentoManual(sessao: SessaoAtiva, dados: Lancamen
     entidadeId: lancamento.id,
     acao: "CRIAR",
     anterior: null,
-    novo: dadosNormalizados,
+    novo: { ...dadosNormalizados, ...(await textosDoRateio(prisma, rateio)) },
   });
 
   return lancamento;
@@ -346,7 +407,7 @@ export async function criarTransferencia(sessao: SessaoAtiva, dados: Transferenc
  * só a classificação muda: conta, tipo, data e valor foram confirmados pelo
  * banco, e para mudá-los é preciso desconciliar antes.
  */
-export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, dados: LancamentoManualFormValues) {
+export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, dados: LancamentoManualEntrada) {
   requirePermission(sessao.perfil, "lancamento:escrever");
   requireAlteracaoFilial(sessao.podeAlterarFilial);
 
@@ -359,15 +420,18 @@ export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, da
 
   const conta = await buscarContaDaFilial(sessao.filialId, dados.contaBancariaId);
 
-  const referencias = {
-    categoriaFinanceiraId: normalizarOpcional(dados.categoriaFinanceiraId),
-    centroCustoId: normalizarOpcional(dados.centroCustoId),
-    centroLucroId: normalizarOpcional(dados.centroLucroId),
-    safraId: normalizarOpcional(dados.safraId),
-    projetoId: normalizarOpcional(dados.projetoId),
-  };
+  const categoriaFinanceiraId = normalizarOpcional(dados.categoriaFinanceiraId);
+  const rateio = rateioDaEntrada(dados);
+  const rateioAtual = rateioDasLinhas(
+    await prisma.rateioLancamento.findMany({ where: { lancamentoId: id }, select: SELECT_RATEIO }),
+  );
+  const textosAnteriores = await textosDoRateio(prisma, rateioAtual);
   // Na edição, a categoria e as dimensões que o lançamento já tem podem ficar mesmo inativas.
-  await validarReferenciasDoLancamento(sessao.filialId, referencias, { atual });
+  await validarReferenciasDoLancamento(
+    sessao.filialId,
+    { categoriaFinanceiraId, rateio },
+    { atual: { categoriaFinanceiraId: atual.categoriaFinanceiraId, rateio: rateioAtual } },
+  );
 
   const classificacaoFiscal = dados.classificacaoFiscal ?? "FISCAL";
   const tipoComprovante = normalizarOpcional(dados.tipoComprovante) as TipoComprovante | null;
@@ -382,7 +446,7 @@ export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, da
 
   const novo = {
     descricao: dados.descricao,
-    ...referencias,
+    categoriaFinanceiraId,
     classificacaoFiscal,
     tipoComprovante,
     numeroComprovante: normalizarOpcional(dados.numeroComprovante),
@@ -399,13 +463,17 @@ export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, da
   };
 
   // O filtro pelo grupo lido evita gravar por cima de uma conciliação (ou desconciliação) feita no meio do caminho.
-  const { count } = await prisma.lancamentoBancario.updateMany({
-    where: { id, filialId: sessao.filialId, grupoConciliacaoId: atual.grupoConciliacaoId },
-    data: novo,
+  // Se perder a corrida, o erro desfaz a transação inteira (o rateio antigo continua).
+  const gravado = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.lancamentoBancario.updateMany({
+      where: { id, filialId: sessao.filialId, grupoConciliacaoId: atual.grupoConciliacaoId },
+      data: novo,
+    });
+    if (count === 0) throw new Error(MSG_CORRIDA_CONCILIACAO);
+    await gravarRateioDoLancamento(tx, id, rateio);
+    return tx.lancamentoBancario.findUniqueOrThrow({ where: { id } });
   });
-  if (count === 0) throw new Error(MSG_CORRIDA_CONCILIACAO);
-
-  const gravado = await prisma.lancamentoBancario.findUniqueOrThrow({ where: { id } });
+  const textosNovos = await textosDoRateio(prisma, rateio);
 
   await registrarAuditoria({
     empresaId: sessao.empresaId,
@@ -414,8 +482,8 @@ export async function editarLancamentoManual(sessao: SessaoAtiva, id: string, da
     entidade: "LancamentoBancario",
     entidadeId: id,
     acao: "EDITAR",
-    anterior: camposEditaveis(atual),
-    novo: camposEditaveis(gravado),
+    anterior: camposEditaveis(atual, textosAnteriores),
+    novo: camposEditaveis(gravado, textosNovos),
   });
 
   return gravado;

@@ -99,7 +99,11 @@ export const ROTEIROS: readonly Roteiro[] = [
         cena: "lancamento",
         alvo: "lanc.centroCusto",
         instrucao: "Escolha centro de custo, centro de lucro, safra e projeto, se servirem (opcionais)",
-        explicacao: "Servem para separar os números nos relatórios. Deixe em “Nenhum” o que não se aplica.",
+        explicacao:
+          "Servem para separar os números nos relatórios. Deixe em “Nenhum” o que não se aplica. Se o valor serve " +
+          "a mais de uma área, clique em “Dividir”, ao lado do nome do campo: cada linha leva um valor e o " +
+          "percentual dele, e a soma tem de dar 100,00%.",
+        dica: "Depois de salvar, a divisão aparece embaixo da descrição, na lista de lançamentos.",
       },
       {
         cena: "lancamento",
@@ -267,6 +271,15 @@ export const ROTEIROS: readonly Roteiro[] = [
           "Os lançamentos das contas da filial, dos mais recentes para os mais antigos, com conta, tipo, valor e " +
           "descrição. Com mais de 50, a lista se divide em páginas: use Anterior e Próximo embaixo dela.",
         dica: "Para ter todos de uma vez, exporte em CSV, Excel ou PDF: a exportação traz a lista inteira, com o filtro.",
+      },
+      {
+        cena: "painel",
+        alvo: "painel.dimensoes",
+        instrucao: "Veja as dimensões embaixo da descrição",
+        explicacao:
+          "Quando o lançamento tem centro de custo, centro de lucro, safra ou projeto, eles aparecem em letra " +
+          "pequena embaixo da descrição, com a divisão quando existe: “Lavoura 50% · Pomar 50%”. Na baixa, são as " +
+          "dimensões do título.",
       },
       {
         cena: "painel",
