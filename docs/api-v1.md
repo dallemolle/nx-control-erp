@@ -190,6 +190,7 @@ GET /titulos?tipo=PAGAR&limite=100&cursor=8c1e...
 → { "itens": [ ...37 títulos... ], "proximoCursor": null }
 ```
 - Cada título traz `centroCustoId`, `centroLucroId`, `safraId`, `projetoId` e `rateio` (veja `POST /titulos`), `classificacaoFiscal`, `tipoComprovante`, `numeroDocumentoFiscal`, `serieDocumentoFiscal`, `chaveAcesso`, `dataEmissaoDocumentoFiscal`, `motivoSemDocumento`.
+- Os objetos aninhados `centroCusto`, `centroLucro`, `safra` e `projeto` não são mais devolvidos. O código e o nome de cada dimensão vêm em `rateio.<dimensão>[]` (cada linha com `id`, `codigo`, `nome` e `percentual`); `centroCustoId`, `centroLucroId`, `safraId` e `projetoId` só vêm preenchidos quando a dimensão tem uma única linha de 100%.
 
 ### `POST /lancamentos-bancarios` — lançamento manual
 Permissão: `lancamento:escrever`.

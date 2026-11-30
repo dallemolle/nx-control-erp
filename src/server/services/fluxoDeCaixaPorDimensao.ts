@@ -125,8 +125,8 @@ export function buscarRealizadoPorDimensaoNoPeriodo(
 
 /**
  * Realizado de cada safra pela marcação, sem corte de data (comparação entre
- * safras). Mesmo critério de `direto ?? viaBaixa`: o lançamento com safra
- * própria vale por ela; sem safra própria, vale a do título da baixa.
+ * safras). Vale o rateio próprio do lançamento na dimensão; sem ele, o do
+ * título da baixa. Partes de safras fora da lista são ignoradas.
  */
 export async function buscarRealizadoPorSafras(
   filialId: string,

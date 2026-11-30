@@ -1,3 +1,21 @@
+-- Recopia dos dados (idempotente): cobre linhas gravadas pelo código antigo entre as duas migrations durante o deploy.
+INSERT INTO "rateios_titulo" ("id", "tituloId", "dimensao", "centroCustoId", "percentual")
+SELECT gen_random_uuid(), t."id", 'CENTRO_CUSTO', t."centroCustoId", 100 FROM "titulos" t WHERE t."centroCustoId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rateios_titulo" r WHERE r."tituloId" = t."id" AND r."dimensao" = 'CENTRO_CUSTO');
+INSERT INTO "rateios_titulo" ("id", "tituloId", "dimensao", "centroLucroId", "percentual")
+SELECT gen_random_uuid(), t."id", 'CENTRO_LUCRO', t."centroLucroId", 100 FROM "titulos" t WHERE t."centroLucroId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rateios_titulo" r WHERE r."tituloId" = t."id" AND r."dimensao" = 'CENTRO_LUCRO');
+INSERT INTO "rateios_titulo" ("id", "tituloId", "dimensao", "safraId", "percentual")
+SELECT gen_random_uuid(), t."id", 'SAFRA', t."safraId", 100 FROM "titulos" t WHERE t."safraId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rateios_titulo" r WHERE r."tituloId" = t."id" AND r."dimensao" = 'SAFRA');
+INSERT INTO "rateios_titulo" ("id", "tituloId", "dimensao", "projetoId", "percentual")
+SELECT gen_random_uuid(), t."id", 'PROJETO', t."projetoId", 100 FROM "titulos" t WHERE t."projetoId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rateios_titulo" r WHERE r."tituloId" = t."id" AND r."dimensao" = 'PROJETO');
+INSERT INTO "rateios_lancamento" ("id", "lancamentoId", "dimensao", "centroCustoId", "percentual")
+SELECT gen_random_uuid(), t."id", 'CENTRO_CUSTO', t."centroCustoId", 100 FROM "lancamentos_bancarios" t WHERE t."centroCustoId" IS NOT NULL AND t."origem" = 'MANUAL' AND NOT EXISTS (SELECT 1 FROM "rateios_lancamento" r WHERE r."lancamentoId" = t."id" AND r."dimensao" = 'CENTRO_CUSTO');
+INSERT INTO "rateios_lancamento" ("id", "lancamentoId", "dimensao", "centroLucroId", "percentual")
+SELECT gen_random_uuid(), t."id", 'CENTRO_LUCRO', t."centroLucroId", 100 FROM "lancamentos_bancarios" t WHERE t."centroLucroId" IS NOT NULL AND t."origem" = 'MANUAL' AND NOT EXISTS (SELECT 1 FROM "rateios_lancamento" r WHERE r."lancamentoId" = t."id" AND r."dimensao" = 'CENTRO_LUCRO');
+INSERT INTO "rateios_lancamento" ("id", "lancamentoId", "dimensao", "safraId", "percentual")
+SELECT gen_random_uuid(), t."id", 'SAFRA', t."safraId", 100 FROM "lancamentos_bancarios" t WHERE t."safraId" IS NOT NULL AND t."origem" = 'MANUAL' AND NOT EXISTS (SELECT 1 FROM "rateios_lancamento" r WHERE r."lancamentoId" = t."id" AND r."dimensao" = 'SAFRA');
+INSERT INTO "rateios_lancamento" ("id", "lancamentoId", "dimensao", "projetoId", "percentual")
+SELECT gen_random_uuid(), t."id", 'PROJETO', t."projetoId", 100 FROM "lancamentos_bancarios" t WHERE t."projetoId" IS NOT NULL AND t."origem" = 'MANUAL' AND NOT EXISTS (SELECT 1 FROM "rateios_lancamento" r WHERE r."lancamentoId" = t."id" AND r."dimensao" = 'PROJETO');
+
 -- DropForeignKey
 ALTER TABLE "lancamentos_bancarios" DROP CONSTRAINT "lancamentos_bancarios_centroCustoId_fkey";
 
