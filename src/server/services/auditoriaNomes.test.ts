@@ -222,6 +222,23 @@ describe("buscarNomesDaAuditoria (escopo da empresa)", () => {
     expect(r.nomes.EntidadeQueNaoExiste).toBeUndefined();
   });
 
+  test("Conciliação em grupo: criadoEm é mostrado como o dia de Brasília", async () => {
+    const grupo = await prisma.grupoConciliacao.create({
+      data: {
+        filialId: a.filialId,
+        contaBancariaId: a.contaBancariaId,
+        usuarioId: a.usuarioId,
+        criadoEm: new Date("2026-11-10T01:30:00Z"),
+      },
+    });
+    const r = await buscarNomesDaAuditoria(a.empresaId, [
+      log("GrupoConciliacao", grupo.id),
+    ]);
+    expect(r.nomes.GrupoConciliacao[grupo.id]).toBe(
+      "Conciliação em grupo · 09/11/2026",
+    );
+  });
+
   test("lote de 1.200 ids de Cliente: consulta em partes e resolve os existentes", async () => {
     const criados = await Promise.all(
       [1, 2, 3].map((n) =>
@@ -236,10 +253,25 @@ describe("buscarNomesDaAuditoria (escopo da empresa)", () => {
     ids.push(criados[2].id);
     expect(ids).toHaveLength(1200);
 
+    const chamadas: { where: { id: { in: string[] } } }[] = [];
+    const dbEspiao = new Proxy(prisma, {
+      get(alvo, prop, receptor) {
+        if (prop !== "cliente") return Reflect.get(alvo, prop, receptor);
+        return {
+          findMany: (args: { where: { id: { in: string[] } } }) => {
+            chamadas.push(args);
+            return alvo.cliente.findMany(args as never);
+          },
+        };
+      },
+    });
     const r = await buscarNomesDaAuditoria(
       a.empresaId,
       ids.map((id) => log("Cliente", id)),
+      dbEspiao,
     );
+    expect(chamadas.length).toBeGreaterThanOrEqual(3);
+    expect(chamadas.every((c) => c.where.id.in.length <= 500)).toBe(true);
     expect(Object.keys(r.nomes.Cliente).sort()).toEqual(
       criados.map((c) => c.id).sort(),
     );

@@ -25,6 +25,12 @@ type Resolvedor = (
 
 const juntar = (...partes: (string | null | undefined)[]) =>
   partes.filter(Boolean).join(SEPARADOR);
+/** Instante (ex.: `criadoEm`) mostrado como o dia de Brasília; datas de calendário usam `data`. */
+const diaEmBrasilia = (v: Date) =>
+  new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeZone: "America/Sao_Paulo",
+  }).format(v);
 const data = (v: Date) =>
   formatarValorDoCampo(v, { rotulo: "Data", tipo: "data" });
 const dinheiro = (v: { toString(): string }) =>
@@ -330,7 +336,7 @@ const RESOLVEDORES: Record<string, Resolvedor> = {
     });
     return r.map((g) => ({
       id: g.id,
-      nome: juntar("Conciliação em grupo", data(g.criadoEm)),
+      nome: juntar("Conciliação em grupo", diaEmBrasilia(g.criadoEm)),
     }));
   },
   SaldoBancarioInformado: async (ids, empresaId, db) => {
