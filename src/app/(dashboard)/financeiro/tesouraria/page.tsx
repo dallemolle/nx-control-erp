@@ -22,7 +22,7 @@ import { ExportarLinks } from "../../_shared/exportar-links";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { BotaoAjuda } from "@/components/ajuda/botao-ajuda";
-import { foraDaBase, montarEditaveis, type ExtrasDoLancamento, type OpcoesDoLancamento } from "@/lib/lancamentoEditavel";
+import { foraDaBase, montarEditaveis, resumoDasDimensoes, type ExtrasDoLancamento, type OpcoesDoLancamento } from "@/lib/lancamentoEditavel";
 import { Paginacao } from "@/components/paginacao";
 import { AcoesDoLancamento } from "./acoes-do-lancamento";
 import { OpcoesDoLancamentoProvider } from "./opcoes-do-lancamento";
@@ -217,7 +217,12 @@ export default async function TesourariaPage({
                     <span className="ml-2 text-xs text-muted-foreground">{lancamento.numeroComprovante}</span>
                   ) : null}
                 </TableCell>
-                <TableCell>{lancamento.descricao}</TableCell>
+                <TableCell>
+                  {lancamento.descricao}
+                  {resumoDasDimensoes(lancamento.rateioTextos) ? (
+                    <p className="text-xs text-muted-foreground">{resumoDasDimensoes(lancamento.rateioTextos)}</p>
+                  ) : null}
+                </TableCell>
                 {podeEscrever ? (
                   <TableCell>
                     {editaveis[lancamento.id] ? (

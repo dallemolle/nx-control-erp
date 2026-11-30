@@ -129,6 +129,7 @@ export default async function ConciliacaoPage({
                   centrosLucro={centrosLucro.filter((c) => c.ativo)}
                   safras={safras.filter((s) => s.ativo)}
                   projetos={projetos.filter((p) => p.ativo)}
+                  valorLinha={Math.abs(Number(linha.valor))}
                 />
               </TableCell>
             </TableRow>

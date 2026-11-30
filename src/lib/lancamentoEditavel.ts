@@ -1,6 +1,13 @@
 import { nomeDaContaBancaria } from "@/lib/contaBancaria";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
-import type { RateioPorDimensao } from "@/lib/financeiro/rateio";
+import {
+  CAMPO_RATEIO,
+  DIMENSOES_RATEIO,
+  ROTULO_DIMENSAO,
+  type DimensaoRateio,
+  type LinhaRateio,
+  type RateioPorDimensao,
+} from "@/lib/financeiro/rateio";
 
 /** O que a lista da Tesouraria já carrega de cada lançamento (`listarLancamentos`). */
 export type LancamentoDaLista = {
@@ -175,4 +182,41 @@ export function juntarOpcoes(base: OpcoesDoLancamento, extras: ExtrasDoLancament
     safras: juntar("safras"),
     projetos: juntar("projetos"),
   };
+}
+
+const CHAVE_DAS_OPCOES: Record<DimensaoRateio, "centrosCusto" | "centrosLucro" | "safras" | "projetos"> = {
+  CENTRO_CUSTO: "centrosCusto",
+  CENTRO_LUCRO: "centrosLucro",
+  SAFRA: "safras",
+  PROJETO: "projetos",
+};
+const ROTULO_VAZIO: Record<DimensaoRateio, string> = {
+  CENTRO_CUSTO: "Nenhum",
+  CENTRO_LUCRO: "Nenhum",
+  SAFRA: "Nenhuma",
+  PROJETO: "Nenhum",
+};
+
+/**
+ * Props de cada `CampoDimensaoComRateio` do diálogo: o rateio gravado do lançamento (vazio na criação e no avulso)
+ * e as opções da dimensão. As opções já trazem o inativo gravado marcado (ver `extrasDe`, na página).
+ */
+export function camposDeRateio(
+  lancamento: Pick<LancamentoEditavel, "rateio"> | undefined,
+  opcoes: Pick<OpcoesDoLancamento, "centrosCusto" | "centrosLucro" | "safras" | "projetos">,
+) {
+  return DIMENSOES_RATEIO.map((dimensao) => ({
+    dimensao,
+    nome: CAMPO_RATEIO[dimensao],
+    opcoes: opcoes[CHAVE_DAS_OPCOES[dimensao]],
+    atual: (lancamento?.rateio[dimensao] ?? []) as LinhaRateio[],
+    rotuloVazio: ROTULO_VAZIO[dimensao],
+  }));
+}
+
+/** "Centro de custo: Lavoura 50% · Pomar 50% · Safra: Milho 26", só com as dimensões preenchidas. */
+export function resumoDasDimensoes(textos: Record<(typeof CAMPO_RATEIO)[DimensaoRateio], string>): string {
+  return DIMENSOES_RATEIO.filter((d) => textos[CAMPO_RATEIO[d]] !== "")
+    .map((d) => `${ROTULO_DIMENSAO[d]}: ${textos[CAMPO_RATEIO[d]]}`)
+    .join(" · ");
 }

@@ -178,6 +178,7 @@ export function ConciliarGrupoDialog({
                 centrosLucro={centrosLucro}
                 safras={safras}
                 projetos={projetos}
+                valorTotal={Math.abs(diferenca) / 100}
               />
             ) : null}
 
