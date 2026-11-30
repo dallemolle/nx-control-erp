@@ -175,15 +175,17 @@ const CAMPOS_LANCAMENTO: Definicoes = {
 function coresDoModo(): Definicoes {
   const campos: Record<string, DefinicaoCampo> = {};
   for (const [papel, rotulo] of Object.entries(ROTULOS_PAPEL_DO_TEMA)) campos[papel] = cor(rotulo);
+  campos.graficos = objeto("Gráficos", {});
   return campos;
 }
 
 const FONTE_DO_TEMA: Definicoes = { pilha: texto("Pilha de fontes"), google: texto("Fontes do Google") };
 
-const CAMPO_TEMA = objeto("Tema", {
+// Rótulos vazios (tema e cores): as mudanças do tema aparecem como "Cores claras · Primária", sem o prefixo "Tema".
+const CAMPO_TEMA = objeto("", {
   nome: texto("Nome do tema"),
   raio: texto("Arredondamento dos cantos"),
-  cores: objeto("Cores", {
+  cores: objeto("", {
     claro: objeto("Cores claras", coresDoModo()),
     escuro: objeto("Cores escuras", coresDoModo()),
   }),
