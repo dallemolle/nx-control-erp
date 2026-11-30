@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.1.48](https://github.com/dallemolle/nx-control-erp/compare/nx-control-erp-v0.1.47...nx-control-erp-v0.1.48) (2026-11-30)
+
+
+### Novidades
+
+* API de títulos e lançamentos com rateio (item 19) ([ecf303f](https://github.com/dallemolle/nx-control-erp/commit/ecf303fa1f4444cbe6fad1ea0dd9302eb50e9ae3))
+* Auditoria com registro, o que mudou e painel (item 55) ([25c2269](https://github.com/dallemolle/nx-control-erp/commit/25c22693cbdfe73f8b713cdc033f511247f4100c))
+* dicionário de campos da Auditoria (item 55) ([b7c9b87](https://github.com/dallemolle/nx-control-erp/commit/b7c9b87c56c518645a776e13fd239663785bdad4))
+* dimensões só pelo rateio, colunas removidas (item 19) ([adf95e3](https://github.com/dallemolle/nx-control-erp/commit/adf95e3e866cfd65afde1491ca5c71b5a8d27b5f))
+* dividir dimensões no formulário do título (item 19) ([0508293](https://github.com/dallemolle/nx-control-erp/commit/05082933959fa359cdea6d9315459adf515befe1))
+* lançamento manual e avulso com rateio (item 19) ([4b67fac](https://github.com/dallemolle/nx-control-erp/commit/4b67facdf1e11e2f0d589952b93d71ec425d21ff))
+* mudanças legíveis da Auditoria (item 55) ([3b1a475](https://github.com/dallemolle/nx-control-erp/commit/3b1a47567cc28c42308a0fe3f4cf184f5a1c7df5))
+* nomes dos registros na Auditoria (item 55) ([6e33160](https://github.com/dallemolle/nx-control-erp/commit/6e33160146ca72f2c0b60371684403a74c3f6b55))
+* núcleo do rateio por dimensão (item 19) ([b4f114c](https://github.com/dallemolle/nx-control-erp/commit/b4f114cf85eac81f9a9f0f1aa6c6b87f5bef2253))
+* rateio na Tesouraria e na Conciliação (item 19) ([cd3d37b](https://github.com/dallemolle/nx-control-erp/commit/cd3d37b83b784b2db40aa70b6c86df317ab6823d))
+* relatórios por dimensão somam a fração do rateio (item 19) ([573b96b](https://github.com/dallemolle/nx-control-erp/commit/573b96b09c5cc98cf44c03d3d600c3a236ced84b))
+* tabelas de rateio com cópia das dimensões (item 19) ([3ab4363](https://github.com/dallemolle/nx-control-erp/commit/3ab43637b68519f0f1fecba18153e94a2cb6f905))
+* título grava e filtra pelo rateio (item 19) ([54c5c67](https://github.com/dallemolle/nx-control-erp/commit/54c5c673391dbacc111d0a5352e385bc4d6551c4))
+* validação e gravação do rateio (item 19) ([49b77f0](https://github.com/dallemolle/nx-control-erp/commit/49b77f032f6fb81a84f4d1f76fafc442c6a8078f))
+
+
+### Correções
+
+* acabamento da revisão final do rateio (item 19) ([bdfcf95](https://github.com/dallemolle/nx-control-erp/commit/bdfcf950f1e6fc56645bd286aa21e5c744780702))
+* achados da revisão final da Auditoria legível (item 55) ([20a7f56](https://github.com/dallemolle/nx-control-erp/commit/20a7f56e6b52ffeb7e5f8c3238b3afbc9c2f80b5))
+* ajuda da Auditoria sem link Abrir em Fruta e Insumo ([3a78daf](https://github.com/dallemolle/nx-control-erp/commit/3a78daf4ec47ef1a4106332aea7348e7ebf56825))
+* dia de Brasília no nome da conciliação em grupo (item 55) ([9b4bb89](https://github.com/dallemolle/nx-control-erp/commit/9b4bb89e943365f3971849bd1975868579e820f7))
+* nome do registro excluído também vem do valor novo (item 55) ([86bf4c1](https://github.com/dallemolle/nx-control-erp/commit/86bf4c121295d5f3239100bbfab2d2ee90ce64ab))
+
 ## [0.1.47](https://github.com/dallemolle/nx-control-erp/compare/nx-control-erp-v0.1.46...nx-control-erp-v0.1.47) (2026-11-29)
 
 
