@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.49](https://github.com/dallemolle/nx-control-erp/compare/nx-control-erp-v0.1.48...nx-control-erp-v0.1.49) (2026-12-01)
+
+
+### Novidades
+
+* rateio na importação de títulos por planilha (item 68) ([d8a78a1](https://github.com/dallemolle/nx-control-erp/commit/d8a78a126804e912bf75e6b339e32dae85c7709e))
+
 ## [0.1.48](https://github.com/dallemolle/nx-control-erp/compare/nx-control-erp-v0.1.47...nx-control-erp-v0.1.48) (2026-11-30)
 
 
