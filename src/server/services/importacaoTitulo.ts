@@ -1,14 +1,22 @@
 import * as Papa from "papaparse";
 import { prisma } from "@/server/db/client";
-import { rateioUnico } from "@/lib/financeiro/rateio";
+import {
+  CAMPO_RATEIO,
+  ROTULO_DIMENSAO,
+  problemaDaSoma,
+  type DimensaoRateio,
+  type LinhaRateio,
+} from "@/lib/financeiro/rateio";
+import { delimitadorDoCsv, lerCelulaDeRateio } from "@/lib/financeiro/rateioDaPlanilha";
 import { tituloSchema } from "@/lib/schemas/titulo";
 import { criarTitulo } from "@/server/services/titulo";
 import {
   carregarCadastrosParaResolucao,
+  normalizarChave,
   resolverContraparte,
   resolverCategoriaFinanceira,
-  resolverCodigoOpcional,
   resolverContaBancariaOpcional,
+  type CadastrosParaResolucao,
 } from "@/server/services/resolucaoCadastros";
 import {
   normalizarChaveAcesso,
@@ -63,6 +71,67 @@ function tipoComprovanteDaPlanilha(
   return normalizado as TipoComprovante;
 }
 
+const INATIVO: Record<DimensaoRateio, string> = {
+  CENTRO_CUSTO: "inativo",
+  CENTRO_LUCRO: "inativo",
+  SAFRA: "inativa",
+  PROJETO: "inativo",
+};
+
+/**
+ * Célula de uma dimensão -> linhas de rateio. Código sozinho = 100%; `LAV:50;POM:50` = dividido.
+ * Código desconhecido ou inativo, formato inválido e soma/faixa/repetição (`problemaDaSoma`) vão para `erros`.
+ */
+function resolverRateioDaCelula(
+  cadastros: CadastrosParaResolucao,
+  mapa: Map<string, string>,
+  dimensao: DimensaoRateio,
+  celula: string | undefined,
+  erros: string[],
+  camposComErro: Set<string>,
+): LinhaRateio[] {
+  const rotulo = ROTULO_DIMENSAO[dimensao];
+  const campo = CAMPO_RATEIO[dimensao];
+  const antes = erros.length;
+  const falhou = () => {
+    camposComErro.add(campo);
+    return [];
+  };
+
+  // A célula inteira que é um código cadastrado vale 100% (nome de safra pode ter ":" ou ";").
+  const inteira = (celula ?? "").trim();
+  const direto = inteira ? mapa.get(normalizarChave(inteira)) : undefined;
+  let itens: { codigo: string; id: string | undefined; percentual: number }[];
+  if (direto) {
+    itens = [{ codigo: inteira, id: direto, percentual: 100 }];
+  } else {
+    const lida = lerCelulaDeRateio(celula);
+    if (lida.erro) {
+      erros.push(`${rotulo}: ${lida.erro}`);
+      return falhou();
+    }
+    itens = lida.itens.map((i) => ({
+      codigo: i.codigo,
+      id: mapa.get(normalizarChave(i.codigo)),
+      percentual: i.percentual ?? 100,
+    }));
+  }
+
+  for (const item of itens) {
+    if (!item.id) erros.push(`${rotulo} "${item.codigo}" não encontrado`);
+    else if (cadastros.inativos.has(item.id)) erros.push(`${rotulo} "${item.codigo}" está ${INATIVO[dimensao]}`);
+  }
+  if (erros.length > antes) return falhou();
+
+  const linhas = itens.map((i) => ({ id: i.id!, percentual: i.percentual }));
+  const problema = problemaDaSoma(linhas);
+  if (problema) {
+    erros.push(`${rotulo}: ${problema}`);
+    return falhou();
+  }
+  return linhas;
+}
+
 async function construirResolvedor(sessao: SessaoAtiva, tipo: TipoTitulo) {
   const cadastros = await carregarCadastrosParaResolucao(sessao, tipo);
 
@@ -90,38 +159,12 @@ async function construirResolvedor(sessao: SessaoAtiva, tipo: TipoTitulo) {
       camposComErroResolucao,
       "categoriaFinanceiraId",
     );
-    const centroCustoId = resolverCodigoOpcional(
-      cadastros.mapaCentroCusto,
-      bruta.centroCusto,
-      "Centro de custo",
-      "centroCustoId",
-      erros,
-      camposComErroResolucao,
-    );
-    const centroLucroId = resolverCodigoOpcional(
-      cadastros.mapaCentroLucro,
-      bruta.centroLucro,
-      "Centro de lucro",
-      "centroLucroId",
-      erros,
-      camposComErroResolucao,
-    );
-    const safraId = resolverCodigoOpcional(
-      cadastros.mapaSafra,
-      bruta.safra,
-      "Safra",
-      "safraId",
-      erros,
-      camposComErroResolucao,
-    );
-    const projetoId = resolverCodigoOpcional(
-      cadastros.mapaProjeto,
-      bruta.projeto,
-      "Projeto",
-      "projetoId",
-      erros,
-      camposComErroResolucao,
-    );
+    const rateio = (mapa: Map<string, string>, dimensao: DimensaoRateio, celula: string | undefined) =>
+      resolverRateioDaCelula(cadastros, mapa, dimensao, celula, erros, camposComErroResolucao);
+    const rateioCentroCusto = rateio(cadastros.mapaCentroCusto, "CENTRO_CUSTO", bruta.centroCusto);
+    const rateioCentroLucro = rateio(cadastros.mapaCentroLucro, "CENTRO_LUCRO", bruta.centroLucro);
+    const rateioSafra = rateio(cadastros.mapaSafra, "SAFRA", bruta.safra);
+    const rateioProjeto = rateio(cadastros.mapaProjeto, "PROJETO", bruta.projeto);
     const contaBancariaId = resolverContaBancariaOpcional(
       cadastros,
       bruta.contaBancariaAgencia,
@@ -129,6 +172,22 @@ async function construirResolvedor(sessao: SessaoAtiva, tipo: TipoTitulo) {
       erros,
       camposComErroResolucao,
     );
+
+    // Inativo seria recusado só no Confirmar, sem a linha: avisa já na prévia.
+    if (contraparteId && cadastros.inativos.has(contraparteId)) {
+      erros.push(`${cadastros.rotuloContraparte} com CNPJ/CPF "${(bruta.cnpjCpf ?? "").trim()}" está inativo`);
+      camposComErroResolucao.add("contraparteId");
+    }
+    if (categoriaFinanceiraId && cadastros.inativos.has(categoriaFinanceiraId)) {
+      erros.push(`Categoria financeira "${(bruta.categoriaFinanceira ?? "").trim()}" está inativa`);
+      camposComErroResolucao.add("categoriaFinanceiraId");
+    }
+    if (contaBancariaId && cadastros.inativos.has(contaBancariaId)) {
+      erros.push(
+        `Conta bancária ${(bruta.contaBancariaAgencia ?? "").trim()}/${(bruta.contaBancariaConta ?? "").trim()} está inativa`,
+      );
+      camposComErroResolucao.add("contaBancariaId");
+    }
 
     // Colunas fiscais são opcionais: planilhas antigas (sem elas) continuam válidas.
     const classificacaoFiscal = classificacaoDaPlanilha(bruta.classificacaoFiscal, erros, camposComErroResolucao);
@@ -158,10 +217,10 @@ async function construirResolvedor(sessao: SessaoAtiva, tipo: TipoTitulo) {
       dataEmissao: bruta.dataEmissao,
       dataCompetencia: bruta.dataCompetencia,
       categoriaFinanceiraId,
-      rateioCentroCusto: rateioUnico(centroCustoId),
-      rateioCentroLucro: rateioUnico(centroLucroId),
-      rateioSafra: rateioUnico(safraId),
-      rateioProjeto: rateioUnico(projetoId),
+      rateioCentroCusto,
+      rateioCentroLucro,
+      rateioSafra,
+      rateioProjeto,
       contaBancariaId,
       formaPagamento: bruta.formaPagamento,
       classificacaoFiscal,
@@ -189,7 +248,14 @@ export async function validarCsv(
   tipo: TipoTitulo,
   conteudoCsv: string,
 ): Promise<LinhaImportacao[]> {
-  const resultado = Papa.parse<Record<string, string>>(conteudoCsv, { header: true, skipEmptyLines: true });
+  // Sem BOM (o "CSV UTF-8" do Excel grava um, que grudaria no nome da primeira coluna) e com o delimitador
+  // do cabeçalho: o ";" do rateio dentro das células enganaria a detecção automática.
+  const conteudo = conteudoCsv.replace(/^﻿/, "");
+  const resultado = Papa.parse<Record<string, string>>(conteudo, {
+    header: true,
+    skipEmptyLines: true,
+    delimiter: delimitadorDoCsv(conteudo),
+  });
   const { resolverLinha } = await construirResolvedor(sessao, tipo);
 
   return resultado.data.map((bruta, indice) => {

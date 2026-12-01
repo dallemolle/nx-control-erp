@@ -10,6 +10,7 @@ export const ajudaContasAPagar: DefinicaoAjuda = {
   roteiros: ROTEIROS,
   observacoes: [
     "Para cadastrar muitos títulos de uma vez a partir de uma planilha, use o botão Importar CSV, acima da " +
-      "lista. O próprio diálogo explica as colunas do arquivo e tem um modelo para baixar.",
+      "lista. O próprio diálogo explica as colunas do arquivo e tem um modelo para baixar. Um título dividido " +
+      "entra pela planilha com os pares código e percentual na célula, como LAV:60;POM:40.",
   ],
 };
